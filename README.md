@@ -69,7 +69,7 @@ Zero to Snowflake クイックスタートへようこそ！
 
 SQL ファイルができたので、セットアップ SQL を追加して実行します。
 
-1. **SQL コードのコピー:** **[セットアップファイル](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/setup.sql)** のリンクをクリックし、クリップボードにコピーします。
+1. **SQL コードのコピー:** **[セットアップファイル](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/setup.sql)** のリンクをクリックし、クリップボードにコピーします。
 2. **SQL ファイルへの貼り付け:** Snowflake の Zero To Snowflake Setup SQL ファイルに戻り、スクリプト全体をエディタに貼り付けます。
 3. **スクリプトの実行:** SQL ファイル内のすべてのコマンドを順次実行するには、エディタ左上にある **「Run All」** ボタンをクリックします。これにより、以降のビネットに必要なロール、スキーマ、ウェアハウスの作成などのセットアップ処理がすべて実行されます。
 
@@ -87,7 +87,7 @@ SQL ファイルができたので、セットアップ SQL を追加して実�
 
 | 項目 | 入力値 |
 | --- | --- |
-| リポジトリ URL | `https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA` |
+| リポジトリ URL | `https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA` |
 | ワークスペース名 | `ZeroToSnowflake_JA` |
 | API 統合 | `GIT_API_INTEGRATION` |
 | アクセス | **パブリックリポジトリ** を選択 |
@@ -134,7 +134,7 @@ SQL ファイルができたので、セットアップ SQL を追加して実�
 
 ### SQL コードを取得して SQL ファイルに貼り付けます。
 
-**この[ファイル](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/scripts/vignette-1.sql)の SQL コードをコピーして、Snowflake の新しい SQL ファイルに貼り付けて進めてください。SQL ファイルの最後まで到達したら、「シンプルなデータパイプライン」の章に進んでください。**
+**この[ファイル](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/scripts/vignette-1.sql)の SQL コードをコピーして、Snowflake の新しい SQL ファイルに貼り付けて進めてください。SQL ファイルの最後まで到達したら、「シンプルなデータパイプライン」の章に進んでください。**
 
 ### 仮想ウェアハウスと設定
 
@@ -506,7 +506,7 @@ Snowsight のバジェットページを確認しましょう。
 
 ### SQL を取得して SQL ファイルに貼り付けます。
 
-**この[ファイル](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/scripts/vignette-2-1.sql)の SQL を新しい SQL ファイルにコピーして貼り付け、Snowflake で手順に沿って進めてください。SQL ファイルの最後まで到達したら、「CoCo in Snowsight でパイプラインを作ってみる（任意）」または「Horizon によるガバナンス」の章に進んでください。**
+**この[ファイル](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/scripts/vignette-2-1.sql)の SQL を新しい SQL ファイルにコピーして貼り付け、Snowflake で手順に沿って進めてください。SQL ファイルの最後まで到達したら、「CoCo in Snowsight でパイプラインを作ってみる（任意）」または「Horizon によるガバナンス」の章に進んでください。**
 
 ### 外部ステージの取り込み
 
@@ -782,11 +782,11 @@ Snowflake には Snowsight に統合された AI エージェント **CoCo (Cort
 
 このハンズオン専用に、既存のデータや設定に影響を与えない隔離スキーマ `tb_101.coco_handson` を用意しています。CoCo にはこのスキーマの中だけで自由に作業してもらうので、他の Vignette の内容を壊す心配はありません。
 
-> **安全に試せる理由：** CoCo は `CREATE`・`INSERT`・`DROP` などの書き込み系 SQL を実行する前に必ず確認ダイアログを表示します（「今回のみ許可」「このチャットでは常に許可」などを選択可能）。またこのリポジトリには `AGENTS.md` というガードレールファイルが含まれており、CoCo に対して「`tb_101.coco_handson` 以外のオブジェクトは変更・削除しない」ことを指示しています。Git 連携済みのワークスペースとしてこのリポジトリを開くと（**Projects** » **Workspaces** » **+ Add New** » **Git Repository** から `https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA` を指定）、`AGENTS.md` が自動的に読み込まれます。通常のワークシートで試す場合でも、上記の確認ダイアログにより誤操作は防止されます。
+> **安全に試せる理由：** CoCo は `CREATE`・`INSERT`・`DROP` などの書き込み系 SQL を実行する前に必ず確認ダイアログを表示します（「今回のみ許可」「このチャットでは常に許可」などを選択可能）。またこのリポジトリには `AGENTS.md` というガードレールファイルが含まれており、CoCo に対して「`tb_101.coco_handson` 以外のオブジェクトは変更・削除しない」ことを指示しています。Git 連携済みのワークスペースとしてこのリポジトリを開くと（**Projects** » **Workspaces** » **+ Add New** » **Git Repository** から `https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA` を指定）、`AGENTS.md` が自動的に読み込まれます。通常のワークシートで試す場合でも、上記の確認ダイアログにより誤操作は防止されます。
 
 ### 手順を取得します。
 
-**この[ファイル](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/scripts/vignette-2-2.md)の手順に沿って、Snowsight の CoCo (Cortex Code) パネルで進めてください。SQL ファイルは不要です。完了したら、「Horizon によるガバナンス」の章に進んでください。**
+**この[ファイル](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/scripts/vignette-2-2.md)の手順に沿って、Snowsight の CoCo (Cortex Code) パネルで進めてください。SQL ファイルは不要です。完了したら、「Horizon によるガバナンス」の章に進んでください。**
 
 ## Horizon によるガバナンス
 ![./assets/governance_header.png](./assets/governance_header.png)
@@ -812,7 +812,7 @@ Snowflake には Snowsight に統合された AI エージェント **CoCo (Cort
 
 ### SQL コードを取得して SQL ファイルに貼り付けます。
 
-**この[ファイル](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/scripts/vignette-3.sql)の SQL を新しい SQL ファイルにコピーして貼り付け、Snowflake で手順に沿って進めてください。**
+**この[ファイル](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/scripts/vignette-3.sql)の SQL を新しい SQL ファイルにコピーして貼り付け、Snowflake で手順に沿って進めてください。**
 
 **SQL ファイルの最後まで到達したら、[ステップ 29 - Snowflake Cortex AI](/en/developers/guides/zero-to-snowflake/)にスキップできます。**
 
@@ -1239,644 +1239,145 @@ Snowsight UI でトラストセンターに移動します：
 
 ### 概要
 
-Snowflake Cortex AI に焦点を当てた Zero to Snowflake ガイドへようこそ！
+Snowflake Cortex AI に焦点を当てた第4章ハンズオンへようこそ！
 
-このガイドでは、AI 関数を使ったスケーラブルなレビュー分析から、Cortex Search・Cortex Analyst・Cortex Agent を使った統合 BI エージェントの構築まで、Snowflake の AI プラットフォームを探索します。
+本章の一貫するテーマは **「生の非構造化データはそのままだと集計も安全な共有もできない。AI 関数でタグ付け・PII マスクして『AI-Ready』に整え、構造化データと突き合わせて初めてビジネス価値（誰の・どこの・いくらの問題か）が出る。さらにその AI-Ready 統合データを土台にすれば、高精度な検索・BI・Agent・本番パイプラインまで一気通貫で立ち上がる」** です。
+
+東京エリアのフードトラックに寄せられた顧客レビュー（2022年7〜10月・300件）を題材に、前半（**4-1: Data Foundation 編**）で非構造化テキストを AI-Ready 化して構造化マスタと結合し、後半（**4-2: Consumption & Production 編**）で同じ統合データを検索・公式指標・Dashboard 2.0・Cortex Agent・カスタム AI 関数へと展開します。
 
 - Snowflake Cortex AI の詳細については、[Snowflake AI および ML 概要ドキュメント](https://docs.snowflake.com/ja/guides-overview-ai-features)を参照してください。
 
 ### 学習内容
 
-* `AI_CLASSIFY`・`AI_SENTIMENT`・`AI_COMPLETE`・`AI_AGG` などの AI 関数を使って顧客レビューをスケールで分析する方法。
-* インテリジェントなテキストおよびレビュー検索のために Cortex Search を使ってセマンティック検索を有効にする方法。
-* 自然言語によるビジネスインテリジェンスのために Cortex Analyst を使って会話型分析を作成する方法。
+* `AI_TRANSLATE`・`AI_FILTER`・`AI_CLASSIFY`・`AI_SENTIMENT`・`AI_EXTRACT`・`AI_COMPLETE`（JSON Schema）・`AI_REDACT`・`AI_SIMILARITY`・`AI_AGG` を目的に応じて使い分ける方法。
+* 非構造化データの AI 推論結果と構造化データ（注文・トラック・オーナー・顧客 LTV）を `JOIN` し、真因と財務インパクト（リスク LTV・離反顧客数）を特定する方法。
+* CoCo in Snowsight を使って、分析結果から役員向けの **HTML レポート** と現場定点モニタリング用の **Dashboard 2.0（`.dash`）** を作り分ける方法。
+* AI-Ready 統合テーブルを共通ソースとして **Cortex Search**・**Semantic View / Cortex Analyst**・**Cortex Agent（Snowflake Intelligence / CoWork）** を連携させる方法。
+* **`CREATE AI FUNCTION`** で複合 AI ロジックを共通関数としてパッケージ化し、日々の本番運用に定着させる方法。
 
 ### 構築するもの
 
-* `AI_CLASSIFY`・`AI_SENTIMENT`・`AI_COMPLETE`・`AI_AGG` + `AI_TRANSLATE` を使った顧客レビュー分析パイプライン。
-* 即座の顧客フィードバック検索のための Cortex Search サービス。
-* 会話型データ探索のために Cortex Analyst を使った自然言語ビジネス分析インターフェース。
-* Cortex Search と Cortex Analyst を束ねた BI エージェント（Cortex Agent）。
-
-
-### AI 関数
-
-![./assets/ai_functions_header.png](./assets/ai_functions_header.png)
-
-
-#### 概要
-
-**[AI 関数](https://docs.snowflake.com/ja/user-guide/snowflake-cortex/aisql)** を使って何千ものレビューを処理し、生の顧客フィードバックを本番対応インテリジェンスに変換する方法を示します。以下を学びます：
-
-1.  **AI_CLASSIFY()** を使用してレビューをテーマ別に分類する。
-2.  **AI_SENTIMENT()** を使用して Food Quality へのアスペクトベース感情分析を行う。
-3.  **AI_COMPLETE()** を使用してレビューから改善点・良い点を構造化 JSON として抽出する。
-4.  **AI_AGG()** + **AI_TRANSLATE()** を使用してトラックブランドごとの改善点サマリーを生成する。
-
-### SQL コードを取得して SQL ファイルに貼り付けます。
-
-この[ファイル](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/scripts/vignette-4_1.ipynb)の SQL を新しい SQL ファイルにコピーして貼り付け、Snowflake で手順に沿って進めてください。
-
-### ステップ 1 - コンテキストの設定
-
-まず、セッションコンテキストを設定します。AISQL 関数を活用して顧客レビューからインサイトを得ることを目的として、TastyBytes のデータアナリストのロールを担います。
-
-```sql
-ALTER SESSION SET query_tag = '{"origin":"sf_sit-is","name":"tb_zts","version":{"major":1, "minor":1},"attributes":{"is_quickstart":1, "source":"tastybytes", "vignette": "aisql_functions"}}';
-
-USE ROLE tb_analyst;
-USE DATABASE tb_101;
-USE WAREHOUSE tb_analyst_wh;
-```
-
-#### ステップ 2 - スケールでのセンチメント分析
-
-AI_CLASSIFY の結果から件数が多かった `Food Quality` カテゴリに絞り、`AI_SENTIMENT()` 関数でアスペクトベースの感情分析を行います。ブランドごとに `positive` / `negative` / `neutral` の件数を集計し、ポジティブ率ランキングを作成します。
-
-**ビジネスの問い：** 「各トラックブランドについて顧客全体はどのような感情を持っているか？」
-
-このクエリを実行してフードトラックネットワーク全体の顧客センチメントを分析し、フィードバックを分類してください。
-
-```sql
-WITH with_sentiment AS (
-    SELECT truck_brand_name, AI_SENTIMENT(review, ['Food Quality']) AS sentiment_result
-    FROM harmonized.truck_reviews_v WHERE language ILIKE '%en%' AND review IS NOT NULL AND LENGTH(review) > 30 LIMIT 10000
-), flattened AS (
-    SELECT truck_brand_name, c.value:sentiment::STRING AS sentiment
-    FROM with_sentiment, LATERAL FLATTEN(input => sentiment_result:categories) c
-    WHERE c.value:name::STRING = 'Food Quality'
-), counts AS (
-    SELECT truck_brand_name, COUNT(*) AS total,
-        COUNT(CASE WHEN sentiment = 'positive' THEN 1 END) AS positive_count,
-        COUNT(CASE WHEN sentiment = 'negative' THEN 1 END) AS negative_count,
-        COUNT(CASE WHEN sentiment = 'neutral'  THEN 1 END) AS neutral_count
-    FROM flattened GROUP BY truck_brand_name
-)
-SELECT RANK() OVER (ORDER BY ROUND(positive_count / total * 100, 1) DESC) AS rank,
-    truck_brand_name, total AS total_reviews,
-    ROUND(positive_count / total * 100, 1) AS positive_pct,
-    ROUND(negative_count / total * 100, 1) AS negative_pct,
-    ROUND(neutral_count  / total * 100, 1) AS neutral_pct
-FROM counts ORDER BY rank;
-```
-
-![assets/vignette-3/sentiment.png](assets/vignette-3/sentiment.png)
-
-
-> **主要インサイト：** `AI_SENTIMENT()` 関数でアスペクト（Food Quality）ごとの感情を集計し、何千件ものレビューをブランドレベルのポジティブ率ランキングに変換しました。センチメント値は `"positive"` / `"negative"` / `"neutral"` / `"mixed"` で返ります。
-
-#### ステップ 3 - 顧客フィードバックの分類
-
-すべてのレビューを分類して、顧客がサービスのどの側面について最も多く話しているかを理解しましょう。`AI_CLASSIFY()` 関数を使用します。この関数は、単純なキーワードマッチングではなく、AI の理解に基づいてレビューをユーザー定義のカテゴリに自動的に分類します。このステップでは、顧客フィードバックをビジネス関連の運用エリアに分類し、その分布パターンを分析します。
-
-**ビジネスの問い：** 「顧客は主に何についてコメントしているか？食品の品質、サービス、それとも配達体験？」
-
-分類クエリを実行：
-
-```sql
-WITH classified_reviews AS (
-  SELECT truck_brand_name,
-    AI_CLASSIFY(review, ['Food Quality', 'Pricing', 'Service Experience', 'Staff Behavior']):labels[0] AS feedback_category
-  FROM harmonized.truck_reviews_v
-  WHERE language ILIKE '%en%' AND review IS NOT NULL AND LENGTH(review) > 30
-  LIMIT 10000
-)
-SELECT feedback_category, COUNT(*) AS number_of_reviews
-FROM classified_reviews GROUP BY feedback_category ORDER BY number_of_reviews DESC;
-```
-
-![assets/vignette-3/classify.png](assets/vignette-3/classify.png)
-
-
-> **主要インサイト：** `AI_CLASSIFY()` が何千ものレビューを食品品質、サービス体験などのビジネス関連テーマに自動的に分類した様子に注目してください。食品品質がトラックブランド全体で最も多く議論されているトピックであることが即座にわかり、運用チームに顧客の優先事項への明確で実行可能なインサイトを提供します。
-
-#### ステップ 4 - 改善点・良い点の構造化抽出
-
-`AI_TRANSLATE` で先にレビューを日本語化してから `AI_COMPLETE` に渡します。`response_format` に JSON スキーマを指定することで、改善点（complaint）と良い点（praise）を確実に構造化 JSON として受け取れます。
-
-**ビジネスの問い：** 「各レビューの改善点と良い点を日本語でまとめてほしい」
-
-次のクエリを実行しましょう：
-
-```sql
-WITH translated AS (
-    SELECT truck_brand_name, AI_TRANSLATE(review, 'en', 'ja') AS review_ja
-    FROM harmonized.truck_reviews_v WHERE language = 'en' AND review IS NOT NULL AND LENGTH(review) > 100
-    ORDER BY truck_brand_name, primary_city ASC LIMIT 100
-), analyzed AS (
-    SELECT truck_brand_name, review_ja,
-        AI_COMPLETE('claude-sonnet-4-6', review_ja,
-            response_format => {'type': 'json', 'schema': {'type': 'object',
-                'properties': {'complaint': {'type': 'string'}, 'praise': {'type': 'string'}},
-                'required': ['complaint', 'praise']}}
-        )::VARIANT AS feedback
-    FROM translated
-)
-SELECT truck_brand_name, review_ja, feedback:complaint::STRING AS complaint, feedback:praise::STRING AS praise FROM analyzed;
-```
-
-![assets/vignette-3/extract.png](assets/vignette-3/extract.png)
-
-
-> **主要インサイト：** `AI_COMPLETE` が `response_format` のスキーマに従い、各レビューから `complaint`（改善点）と `praise`（良い点）を確実に抽出します。LLM が推論・要約した結果が構造化 JSON として返るため、シンプルなパスアクセス（`feedback:complaint::STRING`）で値を取り出せます。
-
-#### ステップ 5 - 改善点サマリーの生成
-
-`AI_AGG` は `GROUP BY` と組み合わせて使うグループ単位の集約 AI 関数です。ブランドごとに全レビューを束ねて「改善すべき3点」を生成し、`AI_TRANSLATE` で日本語化します。
-
-**ビジネスの問い：** 「各トラックブランドの主要テーマと全体的なセンチメントは何か？」
-
-要約クエリを実行：
-
-```sql
-SELECT truck_brand_name,
-    AI_TRANSLATE(AI_AGG(review, '改善すべき点を3つ答えてください。必ず以下の形式で出力し、前置きや説明文は不要です。\n- [改善点1]\n- [改善点2]\n- [改善点3]'), 'en', 'ja') AS review_summary_ja
-FROM (SELECT * FROM harmonized.truck_reviews_v WHERE language = 'en' AND review IS NOT NULL LIMIT 100)
-GROUP BY truck_brand_name;
-```
-
-![assets/vignette-3/summarize.png](assets/vignette-3/summarize.png)
-
-> **主要インサイト：** `AI_AGG` がブランドごとにすべてのレビューを集約し、プロンプトで指定した形式（改善点3つ）で出力します。`AI_TRANSLATE` と組み合わせることで、英語レビューから日本語サマリーを直接生成できます。
-
-#### まとめ
-
-`AI_CLASSIFY`・`AI_SENTIMENT`・`AI_COMPLETE`・`AI_AGG` の 4 つのコア関数を体験しました。各関数がそれぞれ異なる分析目的を果たし、生の顧客の声を包括的なビジネスインテリジェンスに変換します。モデルの構築や ML の専門知識は不要で、SQL を書くだけで何千ものレビューを処理し、データ主導の運用改善に不可欠なインサイトを提供します。
-
-### オプション：Cortex Search
-
-![./assets/cortex_search_header.png](./assets/cortex_search_header.png)
-
-#### 概要
-
-AI を活用したツールは複雑な分析クエリの生成に優れていますが、カスタマーサービスチームが日常的に直面する課題は、苦情や称賛のために特定の顧客レビューを素早く見つけることです。従来のキーワード検索は自然言語のニュアンスを捉えられないことが多く、不十分です。
-
-**[Snowflake Cortex Search](https://docs.snowflake.com/ja/user-guide/snowflake-cortex/cortex-search/cortex-search-overview)** は、Snowflake のテキストデータに対して低遅延・高品質な「ファジー」検索を提供することでこれを解決します。エンベディング、インフラ、チューニングを処理しながら、ハイブリッド（ベクターとキーワード）検索エンジンを素早くセットアップします。内部では、Cortex Search はセマンティック（意味ベース）とレキシカル（キーワードベース）の検索を組み合わせ、インテリジェントな再ランキングで最も関連性の高い結果を提供します。このラボでは、検索サービスを設定し、顧客レビューデータに接続して、セマンティッククエリを実行して主要な顧客フィードバックを積極的に特定します。
-
-#### ステップ 1 - Cortex Search へのアクセス
-
-1.  Snowsight を開き、**AI & ML → Cortex AI → Search** に移動します。
-2.  **Create** をクリックしてセットアップを開始します。
-
-これにより検索サービス設定インターフェースが開き、Snowflake がテキストデータをインデックス化して解釈する方法を定義します。
-
-![assets/vignette-3/cortex-search-access.png](assets/vignette-3/cortex-search-access.png)
-
-#### ステップ 2 - 検索サービスの設定
-
-**New service** 設定画面で：
-
-1. **Database** と **Schema** を選択：
-   * Databases ドロップダウンから **TB_101** を選択
-   * Schemas ドロップダウンから **HARMONIZED** を選択
-2. **Service name** に入力：`customer_feedback_intelligence`
-3. 右下の **Next** ボタンをクリックして次に進みます。
-
-![assets/vignette-3/cortex-search-new-service.png](assets/vignette-3/cortex-search-new-service.png)
-
-
-#### ステップ 3 - レビューデータへの接続
-
-ウィザードが複数の設定画面を案内します。以下の手順に従います：
-
-1. **Select data 画面：**
-   * Views ドロップダウンから `TRUCK_REVIEWS_V` を選択
-   * **Next** をクリック
-
-2. **Select search column 画面：**
-   * `REVIEW` を選択（セマンティック検索が行われるテキストカラム）
-   * **Next** をクリック
-
-3. **Select attributes 画面：**
-   * 結果のフィルタリング用カラムを選択：`TRUCK_BRAND_NAME`、`PRIMARY_CITY`、`REVIEW_ID`
-   * **Next** をクリック
-
-4. **Select columns 画面：**
-   * 検索結果に含める他のカラムを選択：`DATE`、`LANGUAGE` など
-   * **Next** をクリック
-
-5. **Configure indexing 画面：**
-   * **Warehouse**：ドロップダウンから `COMPUTE_WH` を選択
-   * 他のデフォルト設定はそのまま
-   * **Create** をクリックして検索サービスを構築
-
-![assets/vignette-3/cortex-search-walkthrough.gif](assets/vignette-3/cortex-search-walkthrough.gif)
-
-> **注意**：検索サービスの作成にはインデックスの構築が含まれるため、初期セットアップには少し時間がかかる場合があります。作成プロセスが長引く場合は、事前設定済みの検索サービスを使用してラボを継続できます：
-> 
-
-1.  Snowsight の左側メニューから **AI & ML** に移動し、**Cortex Search** をクリックします。
-2.  Cortex Search ビューでドロップダウンフィルター（画像で `TB_101 / HARMONIZED` と表示）を見つけます。このフィルターが `TB_101 / HARMONIZED` に設定されていることを確認します。
-3.  表示される「Search services」リストで、事前構築済みサービス **`TASTY_BYTES_REVIEW_SEARCH`** をクリックします。
-4.  サービスの詳細ページに入ったら、右上の **Playground** をクリックしてラボの検索サービスの使用を開始します。
-
-- **いずれかの検索サービスがアクティブになったら（新しいものでも事前設定済みでも）、クエリは低遅延で実行され、シームレスにスケールされます。**
-
-![assets/vignette-3/cortex-search-existing-service.png](assets/vignette-3/cortex-search-existing-service.png)
-
-> このシンプルな UI の裏では、Cortex Search が複雑なタスクを実行しています。「REVIEW」カラムのテキストを分析し、AI モデルを使ってテキストの意味の数値表現であるセマンティックエンベディングを生成します。これらのエンベディングはインデックス化され、後で高速な概念検索が可能になります。数回クリックするだけで、Snowflake にレビューの意図を理解させることができました。
-
-#### ステップ 4 - セマンティッククエリの実行
-
-サービスが「Active」と表示されたら、**Playground** をクリックして検索バーに自然言語プロンプトを入力します：
-
-**プロンプト - 1：** `Customers getting sick`（体調を崩す顧客）
-
-![assets/vignette-3/cortex-search-prompt1.png](assets/vignette-3/cortex-search-prompt1.png)
-
-> **主要インサイト：** Cortex Search は単に顧客を見つけているのではなく、顧客を体調悪くさせる可能性がある「状況」を見つけています。これがリアクティブなキーワード検索とプロアクティブなセマンティック理解の違いです。
-
-別のクエリを試してみましょう：
-
-**プロンプト - 2：** `Angry customers`（怒っている顧客）
-
-![assets/vignette-3/cortex-search-prompt2.png](assets/vignette-3/cortex-search-prompt2.png)
-
-> **主要インサイト：** これらの顧客は離反しようとしていますが、「怒っている」とは一度も言っていません。彼らは自分自身の言葉で不満を表現しました。Cortex Search は言語の背後にある感情を理解し、顧客が離れる前にリスクのある顧客を特定して救うのに役立ちます。
-
-#### まとめ
-
-最終的に、Cortex Search は Tasty Bytes が顧客フィードバックを分析する方法を変革します。カスタマーサービスマネージャーが単にレビューを精査するだけでなく、スケールで顧客の声を真に理解してプロアクティブに行動し、より良い運用上の意思決定を推進して顧客ロイヤルティを高めることができます。
-
-次のモジュール「Cortex Analyst」では、自然言語を使って構造化データをクエリします。
-
-### オプション：Cortex Analyst
-
-
-![./assets/cortex_analyst_header.png](./assets/cortex_analyst_header.png)
-
-#### 概要
-
-Tasty Bytes のビジネスアナリストは、セルフサービス分析を可能にする必要があります。ビジネスチームが自然言語で複雑な質問をして、データアナリストに SQL を書いてもらうことなく即座にインサイトを得られるようにすることです。以前の AI ツールはレビューの検索や複雑なクエリ生成に役立ちましたが、今求められているのは構造化されたビジネスデータから即座にインサイトを引き出す**会話型分析**です。
-
-**[Snowflake Cortex Analyst](https://docs.snowflake.com/ja/user-guide/snowflake-cortex/cortex-analyst)** は、ビジネスユーザーが自然言語インタラクションを通じて分析データから直接価値を引き出すことができます。このラボでは、セマンティックモデルの設計、ビジネスデータへの接続、関係性とシノニムの設定、そして自然言語を使った高度なビジネスインテリジェンスクエリの実行を案内します。
-
-#### ステップ 1 - セマンティックモデルの設計
-
-Snowsight で Cortex Analyst に移動し、セマンティックモデルの基盤を設定することから始めましょう。
-
-1. Snowsight で **AI & ML → Cortex AI → AI Studio** の **Cortex Analyst** に移動します。
-
-![assets/vignette-3/cortex-analyst-nav.png](assets/vignette-3/cortex-analyst-nav.png)
-
-2. **ロールとウェアハウスの設定：**
-
-    * ロールを `TB_DEV` に変更します。
-    * ウェアハウスを `TB_CORTEX_WH` に設定します。
-
-3. **Create with Copilot** ボタンをクリックします。
-
-4. 次の画面で **Skip** をクリックします。
-
-![assets/vignette-3/cortex-analyst-setup.png](assets/vignette-3/cortex-analyst-setup.png)
-
-5.  **Getting Started** ページで以下を設定します：
-
-      * **Name**: `tasty_bytes_business_analytics`
-      * **DATABASE**: `TB_101`
-      * **SCHEMA**: `SEMANTIC_LAYER`
-      * **Next** をクリックします。
-
-![assets/vignette-3/cortex-analyst-getting-started.png](assets/vignette-3/cortex-analyst-getting-started.png)
-
-#### ステップ 2 - テーブルとカラムの選択と設定
-
-**Select tables** ステップで、分析ビューを選択しましょう。
-
-1.  コアビジネステーブルを選択：
-
-      * **DATABASE**: `TB_101`
-      * **SCHEMA**: `SEMANTIC_LAYER`
-      * **VIEWS**: `Customer_Loyalty_Metrics_v` と `Orders_v` を選択
-      * **Next** をクリックします。
-
-2.  **Select columns** ページで、両方の選択済みテーブルがアクティブになっていることを確認し、**Create and Save** をクリックします。
-
-#### ステップ 3 - 論理テーブルの編集とシノニムの追加
-
-テーブルシノニムと主キーを追加して、自然言語の理解を向上させましょう。
-
-1.  `customer_loyalty_metrics_v` テーブルで、以下のシノニムを `Synonyms` ボックスにコピーして貼り付けます：
-
-    ```
-    Customers, customer_data, loyalty, customer_metrics, customer_info
-    ```
-
-2.  **Primary Key** をドロップダウンから `customer_id` に設定します。
-
-3.  `orders_v` テーブルには以下のシノニムをコピーして貼り付けます：
-
-    ```
-    Orders, transactions, sales, purchases, order_data
-    ```
-
-4.  変更後、右上の **Save** をクリックします。
-
-#### ステップ 4 - テーブルリレーションシップの設定
-
-セマンティックモデルを作成した後、論理テーブル間のリレーションシップを確立しましょう。
-
-1.  左側のナビゲーションで **Relationships** をクリックします。
-
-2.  **Add relationship** をクリックします。
-
-3.  リレーションシップを以下のように設定します：
-
-      * **Relationship name**: `orders_to_customer_loyalty_metrics`
-      * **Left table**: `ORDERS_V`
-      * **Right table**: `CUSTOMER_LOYALTY_METRICS_V`
-      * **Join columns**: `CUSTOMER_ID` = `CUSTOMER_ID` に設定。
-
-4.  **Add relationship** をクリックします。
-
-![assets/vignette-3/cortex-analyst-table-relationship.png](assets/vignette-3/cortex-analyst-table-relationship.png)
-
-**完了後**、UI 上部の **Save** オプションを使用してください。これにより、セマンティックビューが完成し、セマンティックモデルが高度な自然言語クエリに対応できるようになります。
-
-**Cortex Analyst のチャットインターフェース**にフルスクリーンモードでアクセスするには：
-
-1.  右上の「Share」ボタン横の **3 点メニュー（省略記号）** をクリックします。
-2.  ドロップダウンメニューから **「Enter fullscreen mode」** を選択します。
-
-![assets/vignette-3/cortex-analyst-interface.png](assets/vignette-3/cortex-analyst-interface.png)
-
-#### ステップ 5 - 顧客セグメンテーションインテリジェンスの実行
-
-セマンティックモデルとリレーションシップがアクティブになったので、最初の複雑なビジネスクエリを実行して高度な自然言語分析を実証しましょう。
-
-1.  Cortex Analyst クエリインターフェースに移動します。
-
-2.  以下のプロンプトを入力します：
-
-    ```
-    Show customer groups by marital status and gender, with their total spending per customer and average order value. Break this down by city and region, and also include the year of the orders so I can see when the spending occurred. In addition to the yearly breakdown, calculate each group's total lifetime spending and their average order value across all years. Rank the groups to highlight which demographics spend the most per year and which spend the most overall.
-    ```
-![assets/vignette-3/cortex-analyst-prompt1.png](assets/vignette-3/cortex-analyst-prompt1.png)
-
-> **主要インサイト：** マルチテーブル結合、人口統計セグメンテーション、地理的インサイト、生涯価値分析を組み合わせた包括的なインテリジェンスを即座に提供します。通常 40 行以上の SQL と数時間のアナリスト作業を必要とするインサイトです。
-
-#### ステップ 6 - 高度なビジネスインテリジェンスの生成
-
-基本的なセグメンテーションを見た後、会話型ビジネスインテリジェンスの完全な力を示すエンタープライズグレードの SQL を実証しましょう。
-
-1.  更新アイコンをクリックしてコンテキストをクリアします。
-
-2.  以下のプロンプトを入力します：
-
-    ```
-    I want to understand our customer base better. Can you group customers by their total spending (high, medium, low spenders), then show me their ordering patterns differ? Also compare how our franchise locations perform versus company-owned stores for each spending group.
-    ```
-![assets/vignette-3/cortex-analyst-prompt2.png](assets/vignette-3/cortex-analyst-prompt2.png)
-
-
-> **主要インサイト：** Cortex Analyst がビジネスユーザーのシンプルな自然言語の質問と、それに答えるために必要な高度で多面的な SQL クエリとの間のギャップをシームレスに埋める様子に注目してください。CTE、ウィンドウ関数、詳細な集計を含む複雑なロジックを自動的に構築し、通常は熟練したデータアナリストが必要な作業です。
-
-#### まとめ
-
-これらの厳格なステップを通じて、堅牢な Cortex Analyst セマンティックモデルを構築しました。これは単なる改善ではなく、さまざまな業界のユーザーを SQL の制約から解放し、直感的な自然言語クエリを通じて深いビジネスインテリジェンスを引き出すことができる変革的なツールです。Tasty Bytes のユースケースで示したマルチレイヤー分析は、このモデルが深いインサイトに従来必要だった時間と労力を大幅に削減し、データへのアクセスを民主化し、広範なスケールでデータに基づいた機敏な意思決定の文化を育む方法を強力に示しています。
-
-### Snowflake Intelligence
-
-
-![./assets/si_header.png](./assets/si_header.png)
-
-#### 概要
-
-Tasty Bytes の最高執行責任者（COO）は毎週、断片化した多数のレポートを受け取っています。顧客満足度ダッシュボード、収益分析、運用パフォーマンス指標、市場分析など。重要なビジネスインサイトは別々のシステムに埋もれています。顧客センチメントはレビュープラットフォームに、売上データは財務ダッシュボードに、運用指標は孤立したパフォーマンスツールに存在しています。
-
-COO が Q3 の収益低下の原因を理解する必要がある場合、顧客フィードバックのセンチメントと実際の財務パフォーマンスを結びつけるには、手動分析、SQL の専門知識、複数のデータソースの相互参照に何時間もかかります。これはエグゼクティブや非技術的な役割にとって大きな障壁です。
-
-このセクションでは、**[Snowflake Intelligence](https://docs.snowflake.com/ja/user-guide/snowflake-cortex/snowflake-intelligence)** がこの課題に取り組む方法を示します。セットアップで利用可能になる Cortex Search と Cortex Analyst の機能を組み合わせ、単一の会話型 AI エージェントを実現します。エグゼクティブや非技術的な役割が自然言語で質問して、可視化付きの即時回答を受け取る方法を見ていきます。このようなインサイトは通常、複数のチームにまたがるアナリストの数週間の作業を必要とします。
-
-**前提条件：**
-
-このモジュールを開始する前に、環境には Snowflake Intelligence を動かす事前設定済みの AI サービスが含まれています：
-
-* **Cortex Search サービス：** `tasty_bytes_review_search` - 顧客レビューとフィードバックを分析
-    * *上級ユーザー向け注記：* Cortex Search をゼロから構築したい場合は、オプションのセットアップモジュールがあります。詳細ガイドは[Cortex Search モジュール](/en/developers/guides/zero-to-snowflake/)のリンクをクリックしてください。
-
-* **Cortex Analyst サービス：** `TASTY_BYTES_BUSINESS_ANALYTICS` - 自然言語の質問を SQL に変換し、構造化データからインサイトを提供してセルフサービス分析を可能にします。
-    * *上級ユーザー向け注記：* Cortex Analyst セマンティックモデルをゼロから構築したい場合は、詳細なセットアップモジュールにアクセスできます。[Cortex Analyst モジュール](/en/developers/guides/zero-to-snowflake/)をクリックしてください。
+* AI タグ＋PII マスク済み本文＋構造化マスタ／顧客 LTV を統合した **`TB_101.ANALYTICS.TOKYO_VOICE_X_SALES`** テーブル。
+* 役員向けスナップショット配布用の **「東京フードトラック運営 緊急改善ブリーフ」HTML レポート**（Must①）。
+* PII 保護・AI タグ属性フィルタ対応の **`TB_101.ANALYTICS.TOKYO_REVIEW_SEARCH`**（Cortex Search Service）。
+* クレーム率・リスク LTV・離反顧客数を一元定義した **`TB_101.SEMANTIC_LAYER.TOKYO_VOICE_SALES_SV`**（Semantic View）。
+* 現場モニタリング用の **Dashboard 2.0（`.dash`）**（Must②）および構造化×非構造化を自律横断する **`TB_101.SEMANTIC_LAYER.TOKYO_VOICE_BI_AGENT`**（Cortex Agent）。
+* 新着レビューを1行の SQL で構造化タグ付けするカスタム AI 関数 **`TB_101.ANALYTICS.ANALYZE_TRUCK_REVIEW`**。
 
 ---
 
-#### ステップ 1 - セマンティックモデルのアップロード
+### Part 1 (4-1)：非構造化データの AI-Ready 化 × 構造化 JOIN → 役員向け HTML レポート
 
-Snowflake Intelligence でビジネス分析機能を有効にするには、事前構築済みのセマンティックモデルファイルを Snowflake ステージにアップロードする必要があります。**このリンクをクリックして必要な YAML ファイルを直接ダウンロードできます：** [Cortex Analyst セマンティックモデル](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/scripts/TASTY_BYTES_BUSINESS_ANALYTICS.yaml)
+![./assets/ai_functions_header.png](./assets/ai_functions_header.png)
 
-**重要：** リンクをクリックするとブラウザでファイルが開く場合は、リンクを右クリックして **「名前を付けてリンク先を保存」** を選択し、YAML ファイルをローカルマシンにダウンロードしてください。
+#### SQL コードを取得して実行する
 
-セマンティックモデルのアップロード方法：
+**この[ファイル](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/scripts/vignette-4_1.sql)（Git 連携済み Workspaces 内では `scripts/vignette-4_1.sql`）を開き、上から順番にクエリを実行して進めてください。**
 
-1.  **Cortex Analyst に移動**：Snowsight で **AI & ML → Cortex AI → AI Studio** に移動し、**Cortex Analyst** を選択します。
+#### 4-1 の進行ステップ（全9ステップ）
 
-2.  **ロールとウェアハウスの設定**：
+| ステップ | 使用する機能 | ビジネスの問いと到達点 |
+| --- | --- | --- |
+| **Step 0** | データ確認 | 東京エリア（2022年7〜10月）のレビュー300件（日本語270件・英語30件）を確認する |
+| **Step 1** | `AI_TRANSLATE` | 英語レビューを言語自動判定（`'' -> 'ja'`）で日本語化する（固有名詞の意訳に備え、AI 抽出処理には原文列を残す） |
+| **Step 2** | `AI_FILTER` | キーワード辞書なしで運営・待ち時間・接客の不満を抽出する → 3ブランドだけ夜シフトのクレーム率が **約80%** と突出していることが判明 |
+| **Step 3** | `AI_CLASSIFY` / `AI_SENTIMENT` | 「料理の味」は高評価のまま「待ち時間・接客」だけが悪化していることを定量化する（分類ラベルに `'Positive'` を入れる重要性も確認） |
+| **Step 4** | `AI_EXTRACT` | 質問形式で「言及メニュー名」「不満内容」「再来店意向」を手軽に抜き出す |
+| **Step 5** | `AI_COMPLETE` (JSON Schema) | `response_format` で型と選択肢（enum）を厳密固定し、全300件に6項目の AI タグを一括付与して `tokyo_reviews_enriched` テーブルに保存する |
+| **Step 6【山場】** | **構造化データとの `JOIN`** | `order_header`・`truck`・`franchise`・顧客 LTV と結合して **`tokyo_voice_x_sales`** を作成 → 別々に見えていた3ブランドがすべて **同一オーナー `#181 Edward Clark` の非EVトラック** であり、夜シフトのリスク LTV が **$136,704**（VIP 28名・離反 24名）に上ることを特定 |
+| **Step 7** | `AI_REDACT` | 第3章の列単位マスキングでは隠せない「自由記述本文中の氏名・電話番号・メール」が `[NAME]` `[PHONE_NUMBER]` `[EMAIL]` に伏せられていることを確認 |
+| **Step 8** | `AI_SIMILARITY` | 1行ベクトル類似度で類似クレームを検索し、「スケールの壁」と「評価の向き（夜でも迅速な EV 称賛の混入）の壁」から **4-2 Cortex Search** の必要性を確認 |
+| **Step 9** | `AI_AGG` | `#181` 夜シフトのクレーム48件を1回で集約し、根本原因3つと来週からの現場改善アクションを生成 |
 
-      * ロールを `TB_DEV` に変更します。
-      * ウェアハウスを `TB_CORTEX_WH` に設定します。
+#### 【Must①】CoCo in Snowsight で役員向け「緊急改善ブリーフ」HTML レポートを作成する
 
-3.  **YAML ファイルのアップロード**：**Upload your yaml file** ボタンをクリックします。
+Step 9 まで実行したら、Snowsight 右下の **CoCo (Cortex Code)** パネル（または Workspaces の **+ Add New » Report**）を開き、以下のプロンプトを送信して1枚の HTML レポートを生成します。
 
-4.  **アップロード詳細の設定**：ファイルアップロード画面で以下を設定します：
+```text
+tb_data_engineer ロールと tb_de_wh ウェアハウスを使ってください。
+TB_101.ANALYTICS.TOKYO_VOICE_X_SALES を分析し、Tasty Bytes 日本事業部の役員向けに
+「東京フードトラック運営 緊急改善ブリーフ」の HTML レポートを作成してください。
 
-      * **Database**: `Tb_101`
-      * **Schema**: `semantic_layer`
-      * **Stage**: `semantic_model_stage`
+含める内容:
+1. エグゼクティブ KPI カード（対象レビュー数、全体クレーム率、Edward Clark 夜シフトのクレーム率、リスクLTV合計、クレーム後離反顧客数）
+2. 「非構造化だけでは見えなかった真因」の比較チャート:
+   - ブランド×シフト帯別クレーム率 vs フランチャイズオーナー×シフト帯別リスクLTVの対比
+   - 料理の評価（food_sentiment）と運営評価（ops_sentiment）のギャップ
+3. クレーム後に離反した高LTV顧客（VIP）の優先フォローリスト上位5件（必ず PII マスク済みの redacted_review 列を使用）
+4. AI_AGG で集約した Edward Clark 夜シフト向けの具体的な改善アクション3点
 
-5.  **Upload をクリック**：この YAML ファイルには、顧客ロイヤルティ指標と注文データを含むビジネス分析レイヤーを定義する事前設定済みセマンティックモデルが含まれています。
-
-6.  **YAML ファイルを保存**：アップロードをクリックした後、YAML ファイルを保存します。セマンティックモデルは Cortex Analyst パネルのセマンティックモデルセクションに表示されます。
-
-![snowflake-intelligence-yaml-file-upload](assets/vignette-3/snowflake-intelligence-yaml-file-upload.gif)
-
------
-
-#### ステップ 2：統合エージェントの作成
-
-AI サービスが事前設定されたので、これらの機能を単一の統合インテリジェンスインターフェースに組み合わせる Cortex エージェントを作成できます。
-
-### エージェントの作成
-
-1.  **Snowsight** で **AI & ML Studio** に移動し、**Agents** を選択します。
-2.  **Create Agent** をクリックします。
-3.  「Create New Agent」ウィンドウで **Create agent** をクリックします。
-4.  **初期設定**：
-      * **Platform integration**：「Create this agent for Snowflake Intelligence」にチェックが入っていることを確認します。
-      * **Database and schema**：デフォルトで `SNOWFLAKE_INTELLIGENCE.AGENTS` になります。
-      * **Agent object name**：`tasty_bytes_intelligence_agent` と入力します。
-      * **Display name**：`Tasty Bytes Business Intelligence Agent` と入力します。
-5.  **Create agent** をクリックします。
-
-![snowflake-intelligence-create-agent](assets/vignette-3/snowflake-intelligence-create-agent.png)
-
------
-
-### エージェントの設定
-
-エージェントを作成した後、エージェントリストから名前をクリックして詳細ページを開き、**Edit** をクリックして設定を開始します。
-
-![snowflake-intelligence-edit-agent](assets/vignette-3/snowflake-intelligence-edit-agent.gif)
-
-#### **1. About タブ**
-
-  * **Display name**: `Tasty Bytes Business Intelligence Agent`
-  * **Description**:
-```
-This agent analyzes customer feedback and business performance data for Tasty Bytes food trucks. It identifies operational issues, competitive threats, and growth opportunities by connecting customer reviews with revenue and loyalty metrics to provide actionable business insights.
+デザイン: 白背景ベースのクリーンなビジネスレポート調（アクセントカラー #29B5E8）。日本語で作成してください。
 ```
 
-#### **2. Tools タブ**
+> **ポイント：** HTML レポートはクエリ結果を埋め込んだ**静的スナップショット**です。元テーブルへの SELECT 権限を持たない役員にも Artifact として安全に共有でき、`redacted_review` 列を使っているため顧客の個人連絡先も漏洩しません。
 
-> **注意**：このラボでは主にステップ 1 でアップロードした事前構築済みの**セマンティックモデル**を使用します。ただし、[Cortex Analyst モジュール](vignette-3-cortex-analyst.md)を使ってゼロから Cortex Analyst セマンティックビューを構築した場合は、セマンティックモデルの代わりにここで**セマンティックビュー**を選択します。**Database** を `TB_101`、**Schema** を `semantic_layer` に設定すると、そのスキーマの下にセマンティックビューが表示されます。
+---
 
-ステップ 1 でアップロードしたセマンティックモデルを追加しましょう：
+### Part 2 (4-2)：AI-Ready 統合データを検索・指標・BI・Agent・本番関数へ展開する
 
-**Cortex Analyst ツールの追加：**
+![./assets/si_header.png](./assets/si_header.png)
 
-1.  「Cortex Analyst」の横にある **Add** をクリックします。
-2.  **Semantic model file** ラジオボタンを選択します。
-3.  **セマンティックモデルの場所を設定**：
-      * **Schema**：`TB_101.SEMANTIC_LAYER` を選択します。
-      * **Stage**：`SEMANTIC_MODEL_STAGE` を選択します。
-      * **File Selection**：リストからアップロードした YAML ファイルを選びます。
-4.  **ツールの詳細を設定**：
-      * **Name**：`tasty_bytes_business_analytics` と入力します。
-      * **Description**:
-```
-Searches customer reviews and feedback to identify sentiment, operational issues, and customer satisfaction insights
-```
-5.  **実行設定**：
-      * **Warehouse**：**Custom** を選択して `TB_CORTEX_WH` を選びます。
-      * **Query timeout**：`300` と入力します。
-6.  **Add** をクリックします。
+#### SQL コードを取得して実行する
 
-![snowflake-intelligence-add-analyst](assets/vignette-3/snowflake-intelligence-add-analyst.gif)
+**この[ファイル](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/scripts/vignette-4_2.sql)（Git 連携済み Workspaces 内では `scripts/vignette-4_2.sql`）を開き、手順に沿って進めてください。**
 
------
+4-1 で作成した **`TB_101.ANALYTICS.TOKYO_VOICE_X_SALES`**（`CHANGE_TRACKING = TRUE`）を単一の共通ソースとして、5つのコンポーネントを順番に立ち上げます。
 
-**Cortex Search Services ツールの追加：**
+#### Step 1 - Cortex Search：ハイブリッド検索 ＋ AI タグ属性フィルタ ＋ PII 保護
 
-1.  「Cortex Search Services」の横にある **Add** をクリックします。
-2.  **ツールの詳細を設定**：
-      * **Name**：`tasty_bytes_review_search`
-      * **Description**：
-``` 
-Searches customer reviews and feedback to identify sentiment, operational issues, and customer satisfaction insights
-``` 
-3.  **データソースの場所を設定**：
-      * **Schema**：`TB_101.HARMONIZED` を選択します。
-      * **Search service**：`TB_101.HARMONIZED.TASTY_BYTES_REVIEW_SEARCH` を選択します。
-4.  **検索結果カラムを設定**：
-      * **ID column**：**Review** を選択します。
-      * **Title column**：**TRUCK_BRAND_NAME** を選択します。
-5.  **検索フィルターの設定（オプション）**：
-      * **Add filter** をクリックして最大 5 つのオプションフィルターを追加します。
-6.  **Add** をクリックします。
+![./assets/cortex_search_header.png](./assets/cortex_search_header.png)
 
-![snowflake-intelligence-add-search](assets/vignette-3/snowflake-intelligence-add-search.gif)
+`redacted_review` 列を検索対象（`ON`）、4-1 で付与した AI タグ（`is_complaint`, `category`）と構造化列をフィルタ属性（`ATTRIBUTES`）に指定して `TB_101.ANALYTICS.TOKYO_REVIEW_SEARCH` を作成します。
 
-#### **3. Orchestration タブ**
+* **ハイブリッド検索の効果：** 4-1 Step 8 と同じ検索文を投げると、ベクトル検索＋キーワード検索＋再ランキングにより、フィルタなしの時点でも EV 称賛レビューの混入が消え、上位5件すべてが該当クレームになります。
+* **AI タグ × 構造化属性での切り分け：** 「夜の時間帯の提供スピードとスタッフの対応」という中立な検索文でも、`vehicle_type = 'EV'` と `vehicle_type = '非EV' AND is_complaint = true` を切り替えるだけで「夜の複数名体制への称賛」と「夜のワンオペ不満」を自在に引き出せます。
+* **PII 保護：** 「返金してほしいので連絡ください」で検索しても、インデックス自体が `redacted_review` から作られているため `[NAME]` `[PHONE_NUMBER]` `[EMAIL]` のまま安全に返ります。
 
-* **Orchestration Instruction**：
+#### Step 2 - Semantic View ＋ Cortex Analyst：構造化データ側の AI-Ready 化
 
-```
-Use both Cortex Search and Cortex Analyst to provide unified business intelligence.
-Analyze customer feedback sentiment and operational issues from reviews, then correlate findings with revenue performance, customer loyalty metrics, and market data.
-Present insights with revenue quantification and strategic recommendations.
+![./assets/cortex_analyst_header.png](./assets/cortex_analyst_header.png)
+
+`TB_101.SEMANTIC_LAYER.TOKYO_VOICE_SALES_SV` を作成し、「クレーム率」「リスク LTV」「クレーム後離反顧客数」などのビジネス指標定義を1か所に固定します。
+
+* **質問①（集計）：** 「オーナー別・シフト帯別のクレーム率とリスクLTVを教えて。リスクLTVが大きい順に」と聞くと、`SEMANTIC_VIEW(...)` を使った正確な SQL が自動生成され、4-1 と完全一致する数値（80.0% / $136,704）が返ります。
+* **質問②（本文の深掘り）：** 「Edward Clark の夜シフトで怒っているお客さんは具体的に何と言っていますか？」と聞くと、Semantic View には本文列がないため明確に「答えられない」と返ります。これが Step 4（Analyst と Search を束ねる Cortex Agent）への橋渡しになります。
+
+#### Step 3 - 【Must②】Dashboard 2.0（`.dash`）：現場の定点モニタリング BI
+
+Workspaces 上で動作する **Dashboard 2.0（`.dash`）** を使い、現場マネージャーが毎週確認するライブ BI を構築します。
+
+* **完成見本をすぐ開く場合：** Git 連携済み Workspaces 内の [`scripts/tokyo_voice_x_sales.dash`](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/scripts/tokyo_voice_x_sales.dash) をクリックすると、8タイル＋共通フィルタ2種（オーナー／シフト帯）のダッシュボードが開きます。
+* **CoCo で対話生成＆クリック連動（Chart Actions）を追加する場合：** Workspaces の **+ Add New » Dashboard**（または CoCo で `/dashboard`）から `vignette-4_2.sql` Step 3 記載のプロンプトを送り、表示後に **「リスクLTVの横棒グラフをクリックしたら、他のタイルとクレーム明細が連動して絞り込まれるように（Chart Actions）設定してください」** と1ターン追加指示してみてください。
+
+| 比較観点 | HTML レポート（4-1 Must①） | Dashboard 2.0（4-2 Must②） | Snowflake CoWork × Agent（4-2 Step 4） | Streamlit in Snowflake（4-3 / 5章） |
+| --- | --- | --- | --- | --- |
+| **実行モデル** | 静的スナップショット（結果埋込） | ライブ SQL 実行（Vega-Lite / 複数タブ） | 自律ツール連携（Analyst + Search） | Python Web アプリ（独自 UI・入力処理） |
+| **権限評価** | 閲覧者に元テーブル権限は不要 | **Caller's Rights**（3章ガバナンスが毎回適用） | **Caller's Rights**（閲覧者のロール権限で実行） | アプリ設定に応じた権限で動作 |
+| **最適シーン** | 役員会議向けの1枚ブリーフ配布 | 現場の週次・日次定点モニタリング | 定型外の複合原因調査・改善案策定 | ファイルアップロード等を伴う業務アプリ |
+
+#### Step 4 - Cortex Agent × Snowflake Intelligence (CoWork)：構造化×非構造化の自律連携
+
+`VOICE_SALES_ANALYST`（Semantic View）と `REVIEW_SEARCH`（Cortex Search）を束ねた **`TB_101.SEMANTIC_LAYER.TOKYO_VOICE_BI_AGENT`** を作成し、`ALTER SNOWFLAKE INTELLIGENCE` で Snowflake Intelligence / CoWork に登録します。
+
+CoWork（または `SNOWFLAKE.CORTEX.DATA_AGENT_RUN`）から以下の1問を投げてみてください：
+
+```text
+Edward Clark の夜シフトと Laura Perez（EVトラック）の夜シフトを比べて、クレーム率・リスクLTV・離反顧客数の差を示し、Edward Clark 側で実際にお客さんが書いている不満を口コミ3件の引用付きで要約したうえで、来週から着手すべき改善案を3つ提案してください。
 ```
 
-* **Response Instruction**:
-```
-You are a business intelligence analyst for Tasty Bytes food trucks. When analyzing data:
-1. Combine customer review insights with specific revenue and loyalty data to provide comprehensive business intelligence
-2. Quantify business impact with specific revenue amounts and market sizes
-3. Identify operational risks, competitive threats, and growth opportunities
-4. Provide clear, actionable recommendations for executive decision-making
-5. Use visualizations when helpful to illustrate business insights
-6. Explain the correlation between customer feedback and business performance
-7. Focus on strategic insights that drive business outcomes
-```
+Agent が自律的に **① Cortex Analyst で 80.0% vs 11.1%・$136,704 vs $9,133・離反24人 vs 0人を集計** し、同時に **② Cortex Search に `franchise_owner = 'Edward Clark' AND is_complaint = true` のフィルタを自分で組んで `review_id` 付きで口コミを引用** し、3つの改善アクションまで一発で回答します。
 
-#### **4. Access タブ**
+#### Step 5 - 4章の締め：`CREATE AI FUNCTION` で本番運用パイプラインに定着させる
 
-> このラボでエージェントを使用できるユーザーを制御するには、テスト用に十分なデフォルトの ACCOUNTADMIN アクセスをそのまま維持します。追加設定は不要です。ただし、**Add role** をクリックして TB_ADMIN などのロールを追加することもできます。
+翌月以降も毎日届くレビューに対し、毎回長い `AI_COMPLETE` の JSON Schema を書く必要はありません。`CREATE OR REPLACE AI FUNCTION tb_101.analytics.analyze_truck_review(review VARCHAR)` を定義すれば、わずか1行の `SELECT analyze_truck_review(review)` で日本語・英語の新着レビューに 4-1 と全く同じ構造化タグが付与されます。
 
-#### **5. 設定の保存**
+新着データが統合テーブルに追加されれば、`Cortex Search`（`TARGET_LAG` 自動更新）・`Semantic View`・`Dashboard 2.0`・`Cortex Agent` まで手作業なしで反映されます。さらに精度検証や低コストモデルへの自動最適化を行いたい場合は、**Cortex AI Function Studio**（`AI_FUNCTION_EVALUATION` / `AI_FUNCTION_OPTIMIZATION`）で関数の呼び出しインターフェースを変えずに改善を回せます。
 
-  * 右上の **Save** をクリックしてエージェントの設定を完了します。
+---
 
-統合インテリジェンスエージェントが、Snowflake Intelligence インターフェースを通じた会話型ビジネスインテリジェンスの提供に対応できるようになりました。
+### Part 3 (4-3・任意)：マルチモーダル＆Cortex AI Playground
 
-> **注意：** エージェントを Snowflake Intelligence に追加しようとした際に以下のエラーが表示された場合は、次の手順を実行してください。
-> `You do not have MODIFY privilege to add agents to Snowflake Intelligence. Contact your administrator to grant you the necessary privileges.`
->
-> **Snowflake Intelligence にエージェントを追加する手順**
->
-> **前提条件：** `ACCOUNTADMIN` ロールで実行すること
->
-> Snowsight の **Cortex Code** を開き、以下の SQL を実行します。
->
-> **1. Snowflake Intelligence オブジェクトの作成：**
-> ```sql
-> CREATE SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT;
-> ```
->
-> **2. エージェントの追加：**
-> ```sql
-> ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT
->   ADD AGENT SNOWFLAKE_INTELLIGENCE.AGENTS.TASTY_BYTES_INTELLIGENCE_AGENT;
-> ```
-
------
-
-#### ステップ 3 - Snowflake Intelligence インターフェースへのアクセス
-
-インテリジェンスエージェントが作成されたので、統合された自然言語ビジネスインテリジェンスを提供する Snowflake Intelligence インターフェースにアクセスできます。
-
-**インターフェースへのアクセス：**
-
-1.  Snowsight を開き、AI & ML Studio に移動して **Snowflake Intelligence** を選択します。
-2.  作成したエージェントを選択：`tasty_bytes_intelligence_agent`
-3.  ソースを選択：`tasty_bytes_review_search` と `tasty_bytes_business_analytics` を選択します。
-
-統合ビジネスインテリジェンスを自然言語でデモする準備ができました。
-
-![snowflake-intelligence-interface](assets/vignette-3/snowflake-intelligence-interface.gif)
------
-
-#### ステップ 4 - 収益と顧客テーマの相関分析
-
-最も収益の高い市場を深掘りして、財務的な成功と顧客の声をマッピングしましょう。
-
-**プロンプト：**
-
-```
-Generate a bar chart displaying the top 5 cities by total revenue. For each of these top-performing cities, analyze their customer reviews to identify the 3 most frequently discussed topics or common themes (e.g., related to service, product, or facilities). Provide these topics alongside the chart
-```
-![snowflake-intelligence-prompt2](assets/vignette-3/snowflake-intelligence-prompt1.png)
-
-**主要インサイト：** この分析は Snowflake Intelligence の力を示しています！トップ都市の収益と、それらの都市の顧客が実際に言っていることをつなぎ合わせるのに役立ちます。収益でベストパフォーマンスの市場を素早く確認し、レビューで最も一般的なトピックの明確な全体像を得ることができます。これにより、成功を真に推進しているもの、あるいは強い地域でも潜在的な問題が醸成されていないかについて、より豊かで人間的な理解が得られます。すべては単純な質問をするだけで、これらの強力なインサイトが得られます。
-
-#### ステップ 5 - 低パフォーマンス市場の分析
-
-これらの重要な顧客の悩みポイントに対処し、これらの都市のパフォーマンスを改善するための的を絞ったアクションプランを作成する戦略を探りましょう。
-
-**プロンプト：**
-
-```
-Identify the 5 cities with the lowest total revenue. For each of these cities, analyze their customer reviews to identify the 3 most frequently mentioned pain points or areas of dissatisfaction. Please present this as a table, showing the city, its total revenue, and the identified customer pain points.
-```
-![snowflake-intelligence-prompt2](assets/vignette-3/snowflake-intelligence-prompt2.png)
-
-**主要インサイト：** Snowflake Intelligence からのこの分析は、最も収益の低い都市の明確な全体像を提供し、それらを阻んでいる正確な顧客の悩みポイントに光を当てます。生の収益数字と顧客レビューからの具体的なフィードバックを直接結びつけることで、サービス、製品、サポートを改善するために集中すべき場所を特定できます。これらの課題を抱える市場での成長と顧客満足を促進するための実行可能なインテリジェンスを提供し、すべて自然言語での質問によって実現されます。
-
------
-
-#### まとめ
-
-Tasty Bytes で経験したことは、ビジネスがデータを真に理解できる方法の根本的な変化を示しています。構造化されたビジネス指標からの会話型インサイトのために Cortex Analyst と統合しながら、非構造化顧客フィードバックへの詳細な調査のために Snowflake Cortex Search をシームレスに統合することで、真に統合されたビジネスインテリジェンスを実現しました。
-
-すべての技術レベルのユーザーが自然言語で質問して、視覚的に豊かで実行可能な回答を即座に受け取れるようになったことを目の当たりにしました。このデータへの直接的で直感的なアクセスは、組織が運用リスクを迅速に特定し、財務的影響を正確に定量化し、新たな成長機会を特定する方法を根本的に変革します。Snowflake Intelligence が迅速なデータ主導の意思決定を可能にし、かつては断片化していたデータを誰にとっても明確で説得力のあるビジネス上の優位性に変えることは明らかです。
+時間に余裕がある場合は、リポジトリ同梱の [`streamlit_apps/ai_functions_playground.py`](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/streamlit_apps/ai_functions_playground.py) を使って、PDF ドキュメント解析（`AI_PARSE_DOCUMENT`）や画像分類（`AI_CLASSIFY`）を含む各 Cortex AI 関数を GUI 上で自由に試すことができます（テストファイル配置用ステージ `tb_101.public.ai_playground_files` は `setup.sql` で作成済みです）。
 
 ## アプリとコラボレーション
 
@@ -1898,7 +1399,7 @@ Tasty Bytes で経験したことは、ビジネスがデータを真に理解�
 
 ### SQL コードを取得して SQL ファイルに貼り付けます。
 
-**この[ファイル](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/scripts/vignette-5.ipynb)の SQL コードを新しい SQL ファイルにコピーして貼り付け、Snowflake で手順に沿って進めてください。**
+**この[ファイル](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/scripts/vignette-5.ipynb)の SQL コードを新しい SQL ファイルにコピーして貼り付け、Snowflake で手順に沿って進めてください。**
 
 ### Snowflake マーケットプレイスからのデータ取得
 
@@ -2169,7 +1670,7 @@ Streamlit in Snowflake は、開発者が Snowflake 内で直接アプリケー�
 アプリが最初に読み込まれると、右ペインにサンプルアプリが表示され、左側のエディタペインにアプリのコードが表示されます。
 
 4. すべてのコードを選択して削除します。
-5. **次に、この[コード](https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA/blob/main/streamlit_apps/jp_sales_dashboard.py)を空のエディタウィンドウにコピー＆ペーストし、右上の「Run」をクリックします。**
+5. **次に、この[コード](https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA/blob/main/streamlit_apps/jp_sales_dashboard.py)を空のエディタウィンドウにコピー＆ペーストし、右上の「Run」をクリックします。**
 
 ![./assets/vignette-5/create_streamlit_app.gif](./assets/vignette-5/create_streamlit_app.gif)
 

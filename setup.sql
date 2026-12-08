@@ -7,7 +7,7 @@ Copyright(c): 2025 Snowflake Inc. All rights reserved.
 /*--
  • リポジトリ URL（setup.sql の実行が終了し、Gitワークスペースを作成する際にそのままコピー & ペーストしてください）
 
-     https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA
+     https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA
 
  • 実行順序に注意
      このファイルを「すべて実行 (Run All)」した後に Git ワークスペースを作成してください。
@@ -202,6 +202,10 @@ GRANT ALL ON FUTURE TABLES IN SCHEMA tb_101.raw_customer TO ROLE tb_dev;
 GRANT ALL ON FUTURE VIEWS IN SCHEMA tb_101.harmonized TO ROLE tb_admin;
 GRANT ALL ON FUTURE VIEWS IN SCHEMA tb_101.harmonized TO ROLE tb_data_engineer;
 GRANT ALL ON FUTURE VIEWS IN SCHEMA tb_101.harmonized TO ROLE tb_dev;
+
+GRANT ALL ON FUTURE TABLES IN SCHEMA tb_101.analytics TO ROLE tb_admin;
+GRANT ALL ON FUTURE TABLES IN SCHEMA tb_101.analytics TO ROLE tb_data_engineer;
+GRANT ALL ON FUTURE TABLES IN SCHEMA tb_101.analytics TO ROLE tb_dev;
 
 GRANT ALL ON FUTURE VIEWS IN SCHEMA tb_101.analytics TO ROLE tb_admin;
 GRANT ALL ON FUTURE VIEWS IN SCHEMA tb_101.analytics TO ROLE tb_data_engineer;
@@ -585,13 +589,13 @@ USE ROLE accountadmin;
 -- GitHub との API 統合
 CREATE OR REPLACE API INTEGRATION git_api_integration
     API_PROVIDER = git_https_api
-    API_ALLOWED_PREFIXES = ('https://github.com/sfc-gh-kshimada/')
+    API_ALLOWED_PREFIXES = ('https://github.com/sfc-gh-kminami/', 'https://github.com/sfc-gh-kshimada/')
     ENABLED = TRUE;
 
 -- Git リポジトリの登録と最新 main ブランチの取得
 CREATE OR REPLACE GIT REPOSITORY tb_101.public.ztsja_repo
     API_INTEGRATION = git_api_integration
-    ORIGIN = 'https://github.com/sfc-gh-kshimada/ZeroToSnowflake_JA';
+    ORIGIN = 'https://github.com/sfc-gh-kminami/ZeroToSnowflake_JA';
 
 ALTER GIT REPOSITORY tb_101.public.ztsja_repo FETCH;
 
@@ -700,16 +704,32 @@ CREATE DATABASE IF NOT EXISTS snowflake_intelligence;
 CREATE SCHEMA IF NOT EXISTS snowflake_intelligence.agents;
 
 -- エージェントを格納するスキーマに権限を付与する
+GRANT USAGE ON DATABASE snowflake_intelligence TO ROLE TB_ADMIN;
+GRANT USAGE ON DATABASE snowflake_intelligence TO ROLE TB_DATA_ENGINEER;
 GRANT USAGE ON DATABASE snowflake_intelligence TO ROLE TB_DEV;
+GRANT USAGE ON SCHEMA snowflake_intelligence.agents TO ROLE TB_ADMIN;
+GRANT USAGE ON SCHEMA snowflake_intelligence.agents TO ROLE TB_DATA_ENGINEER;
 GRANT USAGE ON SCHEMA snowflake_intelligence.agents TO ROLE TB_DEV;
 
--- agents スキーマに対して CREATE AGENT 権限を付与する
+-- agents スキーマおよび semantic_layer スキーマに対してエージェント・Semantic View 作成権限を付与する
+GRANT CREATE AGENT ON SCHEMA snowflake_intelligence.agents TO ROLE TB_ADMIN;
+GRANT CREATE AGENT ON SCHEMA snowflake_intelligence.agents TO ROLE TB_DATA_ENGINEER;
 GRANT CREATE AGENT ON SCHEMA snowflake_intelligence.agents TO ROLE TB_DEV;
+GRANT CREATE AGENT ON SCHEMA tb_101.semantic_layer TO ROLE TB_ADMIN;
+GRANT CREATE AGENT ON SCHEMA tb_101.semantic_layer TO ROLE TB_DATA_ENGINEER;
+GRANT CREATE AGENT ON SCHEMA tb_101.semantic_layer TO ROLE TB_DEV;
+GRANT CREATE SEMANTIC VIEW ON SCHEMA tb_101.semantic_layer TO ROLE TB_ADMIN;
+GRANT CREATE SEMANTIC VIEW ON SCHEMA tb_101.semantic_layer TO ROLE TB_DATA_ENGINEER;
+GRANT CREATE SEMANTIC VIEW ON SCHEMA tb_101.semantic_layer TO ROLE TB_DEV;
 
 -- GitHub との API 統合 (前半のデータロードセクションで作成済み) を再利用
 
--- Snowflake Intelligence オブジェクトを作成する
-CREATE OR REPLACE SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT;
+-- Snowflake Intelligence (CoWork) オブジェクトを作成し、参照(USAGE)・エージェント登録(MODIFY)権限を付与する
+CREATE SNOWFLAKE INTELLIGENCE IF NOT EXISTS SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT;
+GRANT USAGE ON SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT TO ROLE PUBLIC;
+GRANT MODIFY ON SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT TO ROLE TB_ADMIN;
+GRANT MODIFY ON SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT TO ROLE TB_DATA_ENGINEER;
+GRANT MODIFY ON SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT TO ROLE TB_DEV;
 
 /*--
  • Cortex AI Playground (Streamlit on SPCS) のセットアップ
@@ -748,6 +768,7 @@ GRANT USAGE ON COMPUTE POOL tb_compute_pool TO ROLE tb_dev;
 GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE tb_admin;
 GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE tb_data_engineer;
 -- USE AI FUNCTIONS はアカウントレベルの権限 (PUBLIC に付与されていない環境で必要)
+GRANT USE AI FUNCTIONS ON ACCOUNT TO ROLE tb_dev;
 GRANT USE AI FUNCTIONS ON ACCOUNT TO ROLE tb_data_engineer;
 GRANT USE AI FUNCTIONS ON ACCOUNT TO ROLE tb_admin;
 

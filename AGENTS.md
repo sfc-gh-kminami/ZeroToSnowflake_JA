@@ -17,7 +17,10 @@ CoCo (Cortex Code) を使ってこのハンズオンを試す参加者の作業�
 - データベース `tb_101` 自体（`DROP DATABASE` / `CREATE OR REPLACE DATABASE` 禁止）
 - 既存スキーマ: `tb_101.raw_pos`, `tb_101.raw_customer`, `tb_101.raw_support`,
   `tb_101.harmonized`, `tb_101.analytics`, `tb_101.governance`,
-  `tb_101.semantic_layer` およびその配下の全テーブル・ビュー・ダイナミックテーブル
+  `tb_101.semantic_layer` およびその配下の全テーブル・ビュー・ダイナミックテーブル・
+  Semantic View・Cortex Search Service・Cortex Agent・カスタム AI 関数
+  （第4章で作成する `tokyo_reviews_enriched`, `tokyo_voice_x_sales`, `tokyo_voice_x_sales_v`,
+  `tokyo_review_search`, `tokyo_voice_sales_sv`, `tokyo_voice_bi_agent`, `analyze_truck_review` を含む）
 - ロール: `tb_admin`, `tb_data_engineer`, `tb_dev`, `tb_analyst` とその権限設定
 - ウェアハウス: `tb_de_wh`, `tb_dev_wh`, `tb_analyst_wh`, `tb_cortex_wh`
 - コンピュートプール `tb_compute_pool`
@@ -35,6 +38,11 @@ CoCo (Cortex Code) を使ってこのハンズオンを試す参加者の作業�
     `CREATE` / `ALTER` / `DROP` してよい
   - 「練習用に〜を作って」「新しいパイプラインを試したい」といった依頼は、
     特に指示がない限りこのスキーマ内に作成すること
+- Workspaces 上の HTML レポート（`.html`）および Dashboard 2.0（`.dash`）
+  - 第4章ハンズオンなどでユーザーから HTML レポートや Dashboard 2.0 の作成・編集を
+    依頼された場合、`tb_101` 配下の既存テーブル・ビュー・Semantic View を `SELECT` で
+    参照してレポート（`.html`）やダッシュボード（`.dash`）を新規作成・更新してよい
+    （保護対象オブジェクト自体への破壊的変更は行わないこと）
 
 ## 破壊的操作を求められた場合
 
