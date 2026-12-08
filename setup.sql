@@ -589,7 +589,7 @@ USE ROLE accountadmin;
 -- GitHub との API 統合
 CREATE OR REPLACE API INTEGRATION git_api_integration
     API_PROVIDER = git_https_api
-    API_ALLOWED_PREFIXES = ('https://github.com/sfc-gh-kminami/', 'https://github.com/sfc-gh-kshimada/')
+    API_ALLOWED_PREFIXES = ('https://github.com/sfc-gh-kminami/')
     ENABLED = TRUE;
 
 -- Git リポジトリの登録と最新 main ブランチの取得
