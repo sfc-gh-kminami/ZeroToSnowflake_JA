@@ -410,3 +410,9 @@ ORDER BY review_id;
 -- Cortex Search（TARGET_LAG で自動差分更新）と Semantic View を通じて Dashboard 2.0 と Cortex Agent にそのまま反映される。
 -- さらに精度評価や低コストモデルへの自動最適化を行いたい場合は、GA 済みの Cortex AI Function Studio
 -- （AI_FUNCTION_EVALUATION / AI_FUNCTION_OPTIMIZATION）で関数インターフェースを変えずに改善を回せる。
+
+-- ============================================================
+-- クリーンアップ
+-- ============================================================
+-- 第4章（4-1 / 4-2）で作成した Snowflake オブジェクトをまとめて削除する場合は
+-- scripts/vignette-4_cleanup.sql を実行してください（setup / Vignette 1〜3 の共有オブジェクトは残します）。
