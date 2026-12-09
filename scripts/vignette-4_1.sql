@@ -86,14 +86,26 @@ LIMIT 5;
 
 
 -- ============================================================
--- 2. AI_REDACT — 全300件を「日本語統一＋個人情報マスク済み」に整える
+-- 2. AI_REDACT — 個人情報マスクを少数トライし、全300件のクリーンテーブルを確定する
 -- ============================================================
 -- 自由記述の口コミには、返金希望などの文脈で顧客の氏名・携帯番号・メールアドレスが書かれることがある。
 -- 通常の列単位マスキングでは本文列ごと隠すしかなく分析できなくなるが、
 -- AI_REDACT を使えばクレームの文脈を残したまま連絡先だけを [NAME] [PHONE_NUMBER] [EMAIL] に伏せられる。
---
--- 実務でも最初に「言語統一＋PIIマスク」のクリーン層を確定させておくことで、
--- 以降の全分析・検索・要約に英語や生 PII が混入するのを防ぐ（所要目安: 約15〜25秒）。
+
+-- [2-a] まずは連絡先が書かれているサンプル5件で AI_REDACT の挙動を少数トライして確認する
+--       ※ AI_REDACT の戻り値は VARIANT 型（redact/detect モード両対応のため）なので ::VARCHAR で文字列化する
+SELECT
+    review_id,
+    truck_brand_name,
+    review                    AS review_before,
+    AI_REDACT(review)::VARCHAR AS review_redacted
+FROM tb_101.harmonized.truck_reviews_v
+WHERE review_id IN (200003, 200004, 200023, 200024, 200043)
+ORDER BY review_id;
+
+-- [2-b] Step 1（AI_TRANSLATE）と [2-a]（AI_REDACT）の品質を確認できたので、
+--       全300件を「日本語統一＋PIIマスク済み」に整えたベーステーブルを作成する（所要目安: 約15〜25秒）。
+--       実務でも最初にこのクリーン層を確定させることで、以降の全分析・検索・要約に英語や生 PII が混入するのを防ぐ。
 
 CREATE OR REPLACE TABLE tb_101.analytics.tokyo_reviews_clean
     COMMENT = '東京 2022H2 レビュー300件を日本語統一（AI_TRANSLATE）＋個人情報マスク（AI_REDACT）したクリーンテーブル'
@@ -125,8 +137,8 @@ SELECT
     truck_brand_name,
     review_raw,
     review_ja,
-    -- 日本語に統一した本文から氏名・電話番号・メールアドレス等を自動検出して伏せ字化
-    AI_REDACT(review_ja) AS redacted_review_ja
+    -- AI_REDACT の戻り値は VARIANT 型のため、後続の AI 関数や Cortex Search で文字列列として扱えるよう ::VARCHAR を明示
+    AI_REDACT(review_ja)::VARCHAR AS redacted_review_ja
 FROM translated;
 
 -- 確認①: もともと英語だったレビューもすべて日本語（redacted_review_ja）に統一されている

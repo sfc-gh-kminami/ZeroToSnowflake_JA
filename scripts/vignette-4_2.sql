@@ -380,8 +380,8 @@ cleaned AS (
     SELECT
         review_id,
         language,
-        -- 4-1 Step 1〜2 と同じ前処理: 英語は日本語化し、連絡先は PII マスクする
-        AI_REDACT(IFF(language = 'ja', review, AI_TRANSLATE(review, '', 'ja'))) AS redacted_review_ja
+        -- 4-1 Step 1〜2 と同じ前処理: 英語は日本語化し、連絡先は PII マスクして VARCHAR 文字列化する
+        AI_REDACT(IFF(language = 'ja', review, AI_TRANSLATE(review, '', 'ja')))::VARCHAR AS redacted_review_ja
     FROM incoming_november_reviews
 ),
 enriched AS (
