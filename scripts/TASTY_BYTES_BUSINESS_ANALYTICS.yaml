@@ -1,6 +1,13 @@
+# 【任意 / レガシー】Cortex Analyst の YAML アップロード経路向けの参考モデルです。
+# 第4章（vignette-4_*）の正式な指標定義（Source of Truth）は
+# scripts/vignette-4_2.sql が作成する SEMANTIC VIEW
+#   tb_101.semantic_layer.tokyo_voice_sales_sv
+# です。新規ハンズオンでは Semantic View 経路を使ってください。
 name: TASTY_BYTES_BUSINESS_ANALYTICS
 description: |
-  Tasty Bytes のエグゼクティブ分析向けセマンティックモデル。自然言語クエリのために、顧客ロイヤルティと注文パフォーマンスのデータをカバーしています。
+  【任意/レガシー】Tasty Bytes の注文×ロイヤルティ向け YAML セマンティックモデル。
+  第4章の本番経路は tokyo_voice_sales_sv（Semantic View）です。YAML アップロード演習や
+  旧 Cortex Analyst UI を試す場合の参考として残しています。
 tables:
   - name: CUSTOMER_LOYALTY_METRICS_V
     synonyms:
