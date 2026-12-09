@@ -16,9 +16,10 @@ Copyright(c): 2026 Snowflake Inc. All rights reserved.
   4. AI_EXTRACT                — 質問形式でのメニュー名・不満点・再訪意向の抽出
   5. AI_COMPLETE (JSON Schema) — 複合タグを一括付与してテーブル化（300件）
   6. 【山場】構造化データとの JOIN — AI-Ready 統合テーブル作成 ＆ 真因・リスク LTV の特定
+  6b. 可視化用サマリー VIEW     — HTML レポート / Dashboard 2.0 が参照する KPI・内訳ビュー
   7. 伏線回収① AI_REDACT       — 自由記述内の個人情報（氏名・電話・メール）マスク確認
   8. 伏線回収② AI_SIMILARITY   — ベクトル類似度検索と「4-2 Cortex Search」への橋渡し
-  9. AI_AGG ＋ Must①           — 現場改善アクション集約 ＆ CoCo による役員向け HTML レポート出力
+  9. AI_AGG ＋ Must①           — 現場改善アクション集約 ＆ 役員向け HTML レポート出力
 
 前提条件:
   - setup.sql 実行済み
@@ -355,20 +356,75 @@ ALTER TABLE tb_101.analytics.tokyo_voice_x_sales SET CHANGE_TRACKING = TRUE;
 CREATE OR REPLACE VIEW tb_101.analytics.tokyo_voice_x_sales_v AS
 SELECT * FROM tb_101.analytics.tokyo_voice_x_sales;
 
--- 【山場クエリ】オーナー × 車両タイプ × シフト帯別のクレーム率・リスク LTV・離反顧客数
+
+-- ============================================================
+-- 6b. 可視化用サマリー VIEW — HTML レポート / Dashboard 向けの薄い集計レイヤ
+-- ============================================================
+-- Must① の HTML レポートと 4-2 の Dashboard 2.0 が同じ定義の KPI / 内訳を参照できるようにする。
+-- 明細は tokyo_voice_x_sales、集計は以下 3 ビューに分離する（再計算コストを抑え、プロンプトも簡潔になる）。
+
+CREATE OR REPLACE VIEW tb_101.analytics.tokyo_voice_kpis
+  COMMENT = '4-1: 東京 Voice×Sales 全体 KPI（HTML レポートのスコアカード用）'
+AS
+SELECT
+    COUNT(*)                                                        AS total_reviews,
+    COUNT_IF(is_complaint)                                          AS complaint_count,
+    ROUND(COUNT_IF(is_complaint) * 100.0 / NULLIF(COUNT(*), 0), 1)  AS complaint_rate_pct,
+    COUNT_IF(is_complaint AND franchise_id = '181' AND shift_band = '夕方〜夜')
+                                                                    AS edward_night_complaint_count,
+    ROUND(
+        COUNT_IF(is_complaint AND franchise_id = '181' AND shift_band = '夕方〜夜') * 100.0
+        / NULLIF(COUNT_IF(franchise_id = '181' AND shift_band = '夕方〜夜'), 0),
+        1
+    )                                                               AS edward_night_complaint_rate_pct,
+    ROUND(SUM(IFF(is_complaint, ZEROIFNULL(lifetime_ltv_usd), 0)), 0) AS at_risk_ltv_usd,
+    COUNT_IF(is_complaint AND is_churned_after_review)               AS churned_after_complaint_count,
+    COUNT_IF(is_complaint AND is_vip)                               AS complaint_vip_count
+FROM tb_101.analytics.tokyo_voice_x_sales;
+
+CREATE OR REPLACE VIEW tb_101.analytics.tokyo_voice_owner_shift_summary
+  COMMENT = '4-1: オーナー × 車両タイプ × シフト帯別サマリー（真因比較チャート用）'
+AS
 SELECT
     franchise_id,
     franchise_owner,
     vehicle_type,
     shift_band,
-    COUNT(*)                                                                           AS review_cnt,
-    ROUND(COUNT_IF(is_complaint) * 100.0 / COUNT(*), 1)                                AS complaint_rate_pct,
+    COUNT(*)                                                                            AS review_cnt,
+    ROUND(COUNT_IF(is_complaint) * 100.0 / NULLIF(COUNT(*), 0), 1)                      AS complaint_rate_pct,
     COUNT_IF(is_complaint AND food_sentiment = 'positive' AND ops_sentiment = 'negative') AS food_ok_ops_ng_cnt,
-    COUNT_IF(is_complaint AND is_vip)                                                  AS complaint_vip_cnt,
-    COUNT_IF(is_complaint AND is_churned_after_review)                                 AS churned_after_complaint_cnt,
-    ROUND(SUM(IFF(is_complaint, ZEROIFNULL(lifetime_ltv_usd), 0)), 0)                  AS at_risk_ltv_usd
+    COUNT_IF(is_complaint AND is_vip)                                                   AS complaint_vip_cnt,
+    COUNT_IF(is_complaint AND is_churned_after_review)                                  AS churned_after_complaint_cnt,
+    ROUND(SUM(IFF(is_complaint, ZEROIFNULL(lifetime_ltv_usd), 0)), 0)                   AS at_risk_ltv_usd
 FROM tb_101.analytics.tokyo_voice_x_sales
-GROUP BY ALL
+GROUP BY ALL;
+
+CREATE OR REPLACE VIEW tb_101.analytics.tokyo_voice_category_summary
+  COMMENT = '4-1: オーナー × シフト帯 × カテゴリ別クレーム件数（カテゴリ内訳チャート用）'
+AS
+SELECT
+    franchise_owner,
+    shift_band,
+    category,
+    COUNT(*) AS complaint_cnt
+FROM tb_101.analytics.tokyo_voice_x_sales
+WHERE is_complaint
+GROUP BY ALL;
+
+-- 【山場クエリ】オーナー × 車両タイプ × シフト帯別のクレーム率・リスク LTV・離反顧客数
+-- （6b の tokyo_voice_owner_shift_summary と同じ定義。学習のため明示 SELECT も残す）
+SELECT
+    franchise_id,
+    franchise_owner,
+    vehicle_type,
+    shift_band,
+    review_cnt,
+    complaint_rate_pct,
+    food_ok_ops_ng_cnt,
+    complaint_vip_cnt,
+    churned_after_complaint_cnt,
+    at_risk_ltv_usd
+FROM tb_101.analytics.tokyo_voice_owner_shift_summary
 ORDER BY at_risk_ltv_usd DESC;
 
 -- 発見:
@@ -383,11 +439,9 @@ SELECT
     franchise_owner,
     shift_band,
     category,
-    COUNT(*) AS complaint_cnt
-FROM tb_101.analytics.tokyo_voice_x_sales
+    complaint_cnt
+FROM tb_101.analytics.tokyo_voice_category_summary
 WHERE franchise_owner IN ('Edward Clark', 'Laura Perez')
-  AND is_complaint
-GROUP BY ALL
 ORDER BY franchise_owner, shift_band, complaint_cnt DESC;
 
 
@@ -449,22 +503,36 @@ WHERE franchise_id = '181'
   AND is_complaint;
 
 /*--------------------------------------------------------------------------------------------------
- 【Must① ハンズオン体験】CoCo in Snowsight で役員向け「緊急改善ブリーフ」HTML レポートを作成する
+ 【Must① ハンズオン体験】役員向け「緊急改善ブリーフ」HTML レポート
 
- 1. Snowsight 右下の CoCo (Cortex Code) パネルを開く（または Workspaces の + Add New » Report）
- 2. 以下のプロンプトをそのまま貼り付けて送信し、1枚の HTML レポートを生成・プレビューする:
+ HTML レポートは AI 分析結果の「共有」レイヤです（閲覧者に元テーブル権限がなくても、
+ 埋め込まれたスナップショットを読めます）。4-2 の Dashboard 2.0（.dash）はライブ権限付き BI です。
+
+ 【体験方法 A：リポジトリ同梱の完成見本を開く】
+  Git 連携済み Workspaces で `scripts/vignette-4_1_tokyo_briefing.html` を開き、
+  KPI / チャート / VIP フォローリストの構成を確認する（数値はハンズオン想定の見本）。
+
+ 【体験方法 B：CoCo でライブデータから生成する】
+  1. Snowsight 右下の CoCo パネルを開く（または Workspaces の + Add New » Report）
+  2. 以下のプロンプトをそのまま貼り付けて送信し、1枚の HTML レポートを生成・プレビューする:
 
 tb_data_engineer ロールと tb_de_wh ウェアハウスを使ってください。
-TB_101.ANALYTICS.TOKYO_VOICE_X_SALES を分析し、Tasty Bytes 日本事業部の役員向けに
-「東京フードトラック運営 緊急改善ブリーフ」の HTML レポートを作成してください。
+次のビューを主に使い、必要なら TB_101.ANALYTICS.TOKYO_VOICE_X_SALES の明細も参照して、
+Tasty Bytes 日本事業部の役員向け「東京フードトラック運営 緊急改善ブリーフ」HTML レポートを作成してください。
+- TB_101.ANALYTICS.TOKYO_VOICE_KPIS
+- TB_101.ANALYTICS.TOKYO_VOICE_OWNER_SHIFT_SUMMARY
+- TB_101.ANALYTICS.TOKYO_VOICE_CATEGORY_SUMMARY
 
 含める内容:
 1. エグゼクティブ KPI カード（対象レビュー数、全体クレーム率、Edward Clark 夜シフトのクレーム率、リスクLTV合計、クレーム後離反顧客数）
 2. 「非構造化だけでは見えなかった真因」の比較チャート:
-   - ブランド×シフト帯別クレーム率 vs フランチャイズオーナー×シフト帯別リスクLTVの対比
-   - 料理の評価（food_sentiment）と運営評価（ops_sentiment）のギャップ
+   - オーナー×シフト帯別リスクLTV（tokyo_voice_owner_shift_summary）
+   - Edward Clark vs Laura Perez のクレームカテゴリ内訳（tokyo_voice_category_summary）
 3. クレーム後に離反した高LTV顧客（VIP）の優先フォローリスト上位5件（必ず PII マスク済みの redacted_review 列を使用）
-4. AI_AGG で集約した Edward Clark 夜シフト向けの具体的な改善アクション3点
+4. 直前の AI_AGG 結果を踏まえた Edward Clark 夜シフト向けの具体的な改善アクション3点
 
 デザイン: 白背景ベースのクリーンなビジネスレポート調（アクセントカラー #29B5E8）。日本語で作成してください。
+
+ 完了したら scripts/vignette-4_2.sql に進み、同じ AI-Ready テーブルを Cortex Search /
+ Semantic View / Dashboard 2.0 / Cortex Agent へ展開します。
 --------------------------------------------------------------------------------------------------*/
