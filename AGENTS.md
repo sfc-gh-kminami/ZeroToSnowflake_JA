@@ -19,8 +19,8 @@ CoCo (Cortex Code) を使ってこのハンズオンを試す参加者の作業�
   `tb_101.harmonized`, `tb_101.analytics`, `tb_101.governance`,
   `tb_101.semantic_layer` およびその配下の全テーブル・ビュー・ダイナミックテーブル・
   Semantic View・Cortex Search Service・Cortex Agent・カスタム AI 関数
-  （第4章で作成する `tokyo_reviews_enriched`, `tokyo_voice_x_sales`, `tokyo_voice_x_sales_v`,
-  `tokyo_review_search`, `tokyo_voice_sales_sv`, `tokyo_voice_bi_agent`, `analyze_truck_review` を含む）
+  （第4章で作成する `tokyo_reviews_clean`, `tokyo_reviews_enriched`, `tokyo_voice_x_sales`,
+  `tokyo_review_search`, `tokyo_voice_sales_sv`, `tokyo_voice_bi_agent`, `enrich_truck_review` を含む）
 - ロール: `tb_admin`, `tb_data_engineer`, `tb_dev`, `tb_analyst` とその権限設定
 - ウェアハウス: `tb_de_wh`, `tb_dev_wh`, `tb_analyst_wh`, `tb_cortex_wh`
 - コンピュートプール `tb_compute_pool`

@@ -1,24 +1,25 @@
 /***************************************************************************************************
 Asset:        Zero to Snowflake - Cortex AI Functions × 構造化データ結合で真因を突き止める (4-1)
-Version:      v5
+Version:      v6
 Copyright(c): 2026 Snowflake Inc. All rights reserved.
 
 核メッセージ:
-  生の非構造化データ（口コミ）は、そのままでは集計も安全な共有もできない。
-  AI 関数で段階的にタグ付け・PII マスクして「AI-Ready」に整え、構造化データ（注文・トラック・
-  オーナー・顧客 LTV）と JOIN して初めて「誰の・どこの・いくらの問題か」が明らかになる。
+  生の非構造化データ（口コミ）は、言語が混在し個人情報も含まれるため、そのままでは集計も安全な共有もできない。
+  まず日本語統一（AI_TRANSLATE）と個人情報マスク（AI_REDACT）で土台を整え、
+  目的別 AI 関数（AI_FILTER / AI_CLASSIFY / AI_SENTIMENT / AI_EXTRACT）を少量サンプルで検証したうえで、
+  CREATE AI FUNCTION により一連の処理を1つのカスタム AI 関数にまとめて全件適用する。
+  最後に構造化データ（注文・トラック・オーナー・顧客 LTV）と JOIN して初めて
+  「どのオーナーの・どの時間帯の・いくらのビジネス影響か」が明らかになる。
 
 目次:
   0. セッションの初期設定・対象データの確認（東京 2022年7〜10月 300件）
-  1. AI_TRANSLATE              — 英語レビューを自動言語判定で日本語化
-  2. AI_FILTER                 — 自然言語条件でクレーム行を抽出（ブランド×シフト集計）
-  3. AI_CLASSIFY / AI_SENTIMENT — 課題カテゴリ分類と「料理 vs 待ち時間 vs 接客」観点別感情
-  4. AI_EXTRACT                — 質問形式でのメニュー名・不満点・再訪意向の抽出
-  5. AI_COMPLETE (JSON Schema) — 複合タグを一括付与してテーブル化（300件）
-  6. 【山場】構造化データとの JOIN — AI-Ready 統合テーブル作成 ＆ 真因・リスク LTV の特定
-  7. 伏線回収① AI_REDACT       — 自由記述内の個人情報（氏名・電話・メール）マスク確認
-  8. 伏線回収② AI_SIMILARITY   — ベクトル類似度検索と「4-2 Cortex Search」への橋渡し
-  9. AI_AGG ＋ Must①           — 現場改善アクション集約 ＆ CoCo による役員向け HTML レポート出力
+  1. AI_TRANSLATE                       — 英語レビューの自動言語判定・日本語化を確認
+  2. AI_REDACT                          — 日本語統一＋個人情報マスク済みのベーステーブルを作成
+  3. 目的別 AI 関数の部品検証（8件）    — AI_FILTER / AI_CLASSIFY / AI_SENTIMENT / AI_EXTRACT を1つずつ確認
+  4. CREATE AI FUNCTION（一括適用）     — Step 3 の処理を1つのカスタム AI 関数にまとめて全300件をタグ付け
+  5. 【山場】構造化データとの JOIN      — 3ブランドが同一オーナー配下であることを特定・リスク LTV 算出
+  6. AI_SIMILARITY                      — 類似レビュー検索と「4-2 Cortex Search」が必要になる2つの壁
+  7. AI_AGG ＋ HTML レポート            — 現場改善アクション集約 ＆ CoCo で役員向け HTML レポート生成
 
 前提条件:
   - setup.sql 実行済み
@@ -29,18 +30,20 @@ Copyright(c): 2026 Snowflake Inc. All rights reserved.
 -- 0. セッションの初期設定・対象データの確認
 -- ============================================================
 
+-- 第4章ハンズオンで使用するロール・データベース・ウェアハウスを設定
 USE ROLE tb_data_engineer;
 USE DATABASE tb_101;
 USE WAREHOUSE tb_de_wh;
 
-ALTER SESSION SET query_tag = '{"origin":"sf_sit-is","name":"tb_zts","version":{"major":1,"minor":5},"attributes":{"is_quickstart":1,"source":"tastybytes","vignette":"cortex_ai_functions_4_1"}}';
+-- クエリ履歴から本ハンズオンの実行を識別するためのタグを設定
+ALTER SESSION SET query_tag = '{"origin":"sf_sit-is","name":"tb_zts","version":{"major":1,"minor":6},"attributes":{"is_quickstart":1,"source":"tastybytes","vignette":"cortex_ai_functions_4_1"}}';
 
 -- 東京エリアの 2022年後半（7〜10月）のレビュー件数と言語内訳を確認（計300件：日本語270件・英語30件）
 SELECT
     language,
-    COUNT(*)        AS review_count,
-    MIN(date)       AS min_date,
-    MAX(date)       AS max_date
+    COUNT(*)  AS review_count,
+    MIN(date) AS min_date,
+    MAX(date) AS max_date
 FROM tb_101.harmonized.truck_reviews_v
 WHERE primary_city = 'Tokyo'
   AND date >= '2022-07-01'
@@ -48,7 +51,7 @@ WHERE primary_city = 'Tokyo'
 GROUP BY language
 ORDER BY review_count DESC;
 
--- 実際のレビュー文面をサンプル確認（日本語・英語が混在し、注文メニューや待ち時間の不満が書かれている）
+-- 実際のレビュー文面を確認（日本語と英語が混在し、クレームや連絡先が自由記述で書かれている）
 SELECT
     review_id,
     date,
@@ -66,140 +69,36 @@ LIMIT 10;
 -- ============================================================
 -- 1. AI_TRANSLATE — 英語レビューを自動言語判定で日本語化する
 -- ============================================================
--- ソース言語に空文字 '' を指定すると自動判定される。
--- ポイント: 人間が読む用途には翻訳列が便利だが、固有名詞（例: 出店場所の "Coca-Cola stop"）が
--- 意訳される場合があるため、後続のメニュー名抽出などの AI 処理には原文 review 列を残して使う。
+-- まずは英語レビュー5件に対して AI_TRANSLATE を実行し、日本語化の品質を確認する。
+-- 第2引数に空文字 '' を指定すると、入力テキストの言語を自動判定して日本語（'ja'）へ翻訳する。
 
 SELECT
     review_id,
     truck_brand_name,
-    review,
+    review                         AS review_raw,
     AI_TRANSLATE(review, '', 'ja') AS review_ja
 FROM tb_101.harmonized.truck_reviews_v
 WHERE primary_city = 'Tokyo'
   AND date >= '2022-07-01'
   AND language = 'en'
 ORDER BY review_id
-LIMIT 6;
+LIMIT 5;
 
 
 -- ============================================================
--- 2. AI_FILTER — 自然言語の条件でクレームだけを抽出する
+-- 2. AI_REDACT — 全300件を「日本語統一＋個人情報マスク済み」に整える
 -- ============================================================
--- キーワード辞書を作らなくても、自然言語の問いかけで TRUE / FALSE 判定ができる。
--- 注文ヘッダ（order_header）のシフト開始時刻と合わせて、ブランド×シフト帯別の発生率を見る。
+-- 自由記述の口コミには、返金希望などの文脈で顧客の氏名・携帯番号・メールアドレスが書かれることがある。
+-- 通常の列単位マスキングでは本文列ごと隠すしかなく分析できなくなるが、
+-- AI_REDACT を使えばクレームの文脈を残したまま連絡先だけを [NAME] [PHONE_NUMBER] [EMAIL] に伏せられる。
+--
+-- 実務でも最初に「言語統一＋PIIマスク」のクリーン層を確定させておくことで、
+-- 以降の全分析・検索・要約に英語や生 PII が混入するのを防ぐ（所要目安: 約15〜25秒）。
 
-WITH filtered AS (
-    SELECT
-        r.review_id,
-        r.truck_brand_name,
-        IFF(HOUR(oh.shift_start_time) >= 15, '夕方〜夜', '朝〜昼') AS shift_band,
-        r.review,
-        AI_FILTER(
-            PROMPT('Does this review express operational issues, long wait times, or service complaints? {0}', r.review)
-        ) AS is_ops_complaint
-    FROM tb_101.harmonized.truck_reviews_v r
-    JOIN tb_101.raw_pos.order_header oh
-      ON r.order_id = oh.order_id
-    WHERE r.primary_city = 'Tokyo'
-      AND r.date >= '2022-07-01'
-      AND r.review IS NOT NULL
-)
-SELECT
-    truck_brand_name,
-    COUNT_IF(shift_band = '朝〜昼')                                                        AS morning_reviews,
-    ROUND(COUNT_IF(shift_band = '朝〜昼' AND is_ops_complaint) * 100.0
-          / NULLIF(COUNT_IF(shift_band = '朝〜昼'), 0), 1)                                 AS morning_complaint_pct,
-    COUNT_IF(shift_band = '夕方〜夜')                                                      AS evening_reviews,
-    ROUND(COUNT_IF(shift_band = '夕方〜夜' AND is_ops_complaint) * 100.0
-          / NULLIF(COUNT_IF(shift_band = '夕方〜夜'), 0), 1)                               AS evening_complaint_pct
-FROM filtered
-GROUP BY truck_brand_name
-ORDER BY evening_complaint_pct DESC, evening_reviews DESC;
-
--- 考察:
--- The Mac Shack / Kitakata Ramen Bar / The Mega Melt の3ブランドだけ「夕方〜夜」のクレーム率が約80%と突出。
--- なぜ料理ジャンルが全く異なる3ブランドで、同時に夜だけ問題が起きているのか？レビュー本文だけではまだ分からない。
-
-
--- ============================================================
--- 3. AI_CLASSIFY / AI_SENTIMENT — 課題分類と観点別の感情分析
--- ============================================================
--- 「味が落ちたのか、それとも運営（待ち時間・接客）の問題なのか」を観点別に切り分ける。
--- あえて AI_CLASSIFY の候補ラベルに 'Positive'（称賛の逃げ道）を入れずに実行し、挙動を確認する。
-
-WITH classified AS (
-    SELECT
-        r.review_id,
-        r.truck_brand_name,
-        IFF(HOUR(oh.shift_start_time) >= 15, '夕方〜夜', '朝〜昼') AS shift_band,
-        AI_CLASSIFY(
-            r.review,
-            ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing']
-        ):labels[0]::STRING AS raw_category,
-        AI_SENTIMENT(
-            r.review,
-            ['Food Quality', 'Wait Time', 'Service']
-        ) AS aspect_sentiment,
-        r.review
-    FROM tb_101.harmonized.truck_reviews_v r
-    JOIN tb_101.raw_pos.order_header oh
-      ON r.order_id = oh.order_id
-    WHERE r.primary_city = 'Tokyo'
-      AND r.date >= '2022-07-01'
-      AND r.truck_brand_name IN ('The Mac Shack', 'Kitakata Ramen Bar', 'The Mega Melt')
-)
-SELECT
-    review_id,
-    truck_brand_name,
-    shift_band,
-    raw_category,
-    aspect_sentiment:categories[0]:sentiment::STRING AS overall_sentiment,
-    aspect_sentiment:categories[1]:sentiment::STRING AS food_quality_sentiment,
-    aspect_sentiment:categories[2]:sentiment::STRING AS wait_time_sentiment,
-    aspect_sentiment:categories[3]:sentiment::STRING AS service_sentiment,
-    review
-FROM classified
-ORDER BY review_id
-LIMIT 15;
-
--- 考察:
--- 1) 夜のクレームでも food_quality_sentiment は positive が多い一方、wait_time / service が negative に偏る
---    → レシピや味の問題ではなく「夜シフトの現場オペレーション」が原因。
--- 2) AI_CLASSIFY の候補に 'Positive' が無いと、褒めているレビューまで 'Food Quality' 等に押し込まれる
---    → Step 5 の本番テーブル化では 'Positive' を含めた網羅的な enum を定義する。
-
-
--- ============================================================
--- 4. AI_EXTRACT — 自由記述から質問形式でエンティティを抜き出す
--- ============================================================
--- スキーマ定義なしで「言及メニュー」「具体的な不満」「再来店意向」を手軽に抽出する。
-
-SELECT
-    review_id,
-    truck_brand_name,
-    AI_EXTRACT(
-        text => review,
-        responseFormat => {
-            'mentioned_item': 'What specific menu item is mentioned? Return null if none.',
-            'pain_point':     'What specific operational issue or complaint is described?',
-            'revisit_intent': 'Will the customer visit again? (yes / no / uncertain)'
-        }
-    ):response AS extracted,
-    review
-FROM tb_101.harmonized.truck_reviews_v
-WHERE review_id IN (200001, 200006, 200011, 200026, 200049, 200091, 200143, 200169, 200237, 200276)
-ORDER BY review_id;
-
-
--- ============================================================
--- 5. AI_COMPLETE (JSON Schema) — 複合タグを一括付与してテーブル化する
--- ============================================================
--- 300件のレビューに対し、型と選択肢（enum、'Positive' 含む）を厳密に固定した JSON Schema で
--- 6項目を一括推論し、後続ステップで繰り返し使えるテーブルとして保存する（所要目安: 約15〜25秒）。
-
-CREATE OR REPLACE TABLE tb_101.analytics.tokyo_reviews_enriched AS
-WITH raw_ai AS (
+CREATE OR REPLACE TABLE tb_101.analytics.tokyo_reviews_clean
+    COMMENT = '東京 2022H2 レビュー300件を日本語統一（AI_TRANSLATE）＋個人情報マスク（AI_REDACT）したクリーンテーブル'
+AS
+WITH translated AS (
     SELECT
         review_id,
         order_id,
@@ -208,29 +107,9 @@ WITH raw_ai AS (
         date,
         language,
         truck_brand_name,
-        review,
-        AI_COMPLETE(
-            'claude-sonnet-4-6',
-            'Analyze this food truck review and return structured JSON only.' || CHR(10) || review,
-            response_format => {
-                'type': 'json',
-                'schema': {
-                    'type': 'object',
-                    'properties': {
-                        'is_complaint':   {'type': 'boolean'},
-                        'category':       {
-                            'type': 'string',
-                            'enum': ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing', 'Positive']
-                        },
-                        'food_sentiment': {'type': 'string', 'enum': ['positive', 'negative', 'neutral']},
-                        'ops_sentiment':  {'type': 'string', 'enum': ['positive', 'negative', 'neutral']},
-                        'key_issue_ja':   {'type': 'string'},
-                        'mentioned_item': {'type': 'string'}
-                    },
-                    'required': ['is_complaint', 'category', 'food_sentiment', 'ops_sentiment', 'key_issue_ja', 'mentioned_item']
-                }
-            }
-        )::VARIANT AS ai
+        review                                                       AS review_raw,
+        -- もともと日本語（270件）は翻訳せず原文のまま通し、英語（30件）のみ AI_TRANSLATE で日本語化する
+        IFF(language = 'ja', review, AI_TRANSLATE(review, '', 'ja')) AS review_ja
     FROM tb_101.harmonized.truck_reviews_v
     WHERE primary_city = 'Tokyo'
       AND date >= '2022-07-01'
@@ -244,42 +123,238 @@ SELECT
     date,
     language,
     truck_brand_name,
-    review,
-    ai:is_complaint::BOOLEAN                         AS is_complaint,
-    ai:category::STRING                              AS category,
-    ai:food_sentiment::STRING                        AS food_sentiment,
-    ai:ops_sentiment::STRING                         AS ops_sentiment,
-    NULLIF(ai:key_issue_ja::STRING, 'null')          AS key_issue_ja,
-    NULLIF(ai:mentioned_item::STRING, 'null')        AS mentioned_item
-FROM raw_ai;
+    review_raw,
+    review_ja,
+    -- 日本語に統一した本文から氏名・電話番号・メールアドレス等を自動検出して伏せ字化
+    AI_REDACT(review_ja) AS redacted_review_ja
+FROM translated;
 
--- 付与された構造化タグの確認
+-- 確認①: もともと英語だったレビューもすべて日本語（redacted_review_ja）に統一されている
 SELECT
     review_id,
+    language,
+    truck_brand_name,
+    redacted_review_ja
+FROM tb_101.analytics.tokyo_reviews_clean
+WHERE language = 'en'
+ORDER BY review_id
+LIMIT 5;
+
+-- 確認②: 自由記述に紛れていた氏名・携帯番号・メールだけが伏せ字になり、クレーム内容はそのまま残っている
+SELECT
+    review_id,
+    truck_brand_name,
+    review_ja,
+    redacted_review_ja
+FROM tb_101.analytics.tokyo_reviews_clean
+WHERE review_ja <> redacted_review_ja
+ORDER BY review_id;
+
+
+-- ============================================================
+-- 3. 目的別 AI 関数の部品検証（代表サンプル8件で1つずつ確認）
+-- ============================================================
+-- 実務ではいきなり全件に複雑な処理を流さず、まず代表的な数件で各 AI 関数の出力を確かめる。
+-- ここでは Step 2 で作成した日本語・PIIマスク済みテーブル（tokyo_reviews_clean）から、
+-- 待ち時間・設備・接客・価格・料理品質・称賛（元英語やPIIマスク済みを含む）の8件を使って検証する。
+
+-- [3-a] AI_FILTER — キーワード辞書なしで、自然言語の条件からクレーム有無（TRUE / FALSE）を判定する
+SELECT
+    review_id,
+    truck_brand_name,
+    AI_FILTER(
+        PROMPT('このレビューは料理・待ち時間・接客・設備・価格などに対する不満やクレームを含みますか？ {0}', redacted_review_ja)
+    ) AS is_complaint,
+    redacted_review_ja
+FROM tb_101.analytics.tokyo_reviews_clean
+WHERE review_id IN (200001, 200003, 200026, 200062, 200091, 200169, 200237, 200276)
+ORDER BY review_id;
+
+-- [3-b] AI_CLASSIFY — 決まった6カテゴリ（称賛の受け皿となる 'Positive' を含む）に分類する
+SELECT
+    review_id,
+    truck_brand_name,
+    AI_CLASSIFY(
+        redacted_review_ja,
+        ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing', 'Positive']
+    ):labels[0]::STRING AS category,
+    redacted_review_ja
+FROM tb_101.analytics.tokyo_reviews_clean
+WHERE review_id IN (200001, 200003, 200026, 200062, 200091, 200169, 200237, 200276)
+ORDER BY review_id;
+
+-- [3-c] AI_SENTIMENT — 「料理の味」と「待ち時間」「接客」の感情を観点別に切り分ける
+--       戻り値 JSON の categories[0] は全体評価、[1]〜[3] は指定した観点順の感情になる
+WITH sentiment_sample AS (
+    SELECT
+        review_id,
+        truck_brand_name,
+        AI_SENTIMENT(
+            redacted_review_ja,
+            ['Food Quality', 'Wait Time', 'Service']
+        ) AS sentiment,
+        redacted_review_ja
+    FROM tb_101.analytics.tokyo_reviews_clean
+    WHERE review_id IN (200001, 200003, 200026, 200062, 200091, 200169, 200237, 200276)
+)
+SELECT
+    review_id,
+    truck_brand_name,
+    sentiment:categories[0]:sentiment::STRING AS overall_sentiment,
+    sentiment:categories[1]:sentiment::STRING AS food_sentiment,
+    sentiment:categories[2]:sentiment::STRING AS wait_time_sentiment,
+    sentiment:categories[3]:sentiment::STRING AS service_sentiment,
+    redacted_review_ja
+FROM sentiment_sample
+ORDER BY review_id;
+
+-- [3-d] AI_EXTRACT — 質問形式でレビュー本文から言及メニュー名を抜き出す
+SELECT
+    review_id,
+    truck_brand_name,
+    AI_EXTRACT(
+        text => redacted_review_ja,
+        responseFormat => {
+            'mentioned_item': 'レビュー内で言及されている具体的なメニュー名を1つ抜き出してください。言及がなければ空文字を返してください。'
+        }
+    ):response:mentioned_item::STRING AS mentioned_item,
+    redacted_review_ja
+FROM tb_101.analytics.tokyo_reviews_clean
+WHERE review_id IN (200001, 200003, 200026, 200062, 200091, 200169, 200237, 200276)
+ORDER BY review_id;
+
+
+-- ============================================================
+-- 4. CREATE AI FUNCTION — 1つずつ試した処理を1つのカスタム AI 関数にまとめて全300件に適用
+-- ============================================================
+-- Step 3 で確認した4つの目的別 AI 関数（AI_FILTER / AI_CLASSIFY / AI_SENTIMENT / AI_EXTRACT）に、
+-- 自由生成による「20文字以内の日本語1行要約（AI_COMPLETE）」を加え、
+-- CREATE AI FUNCTION で1つの再利用可能なカスタム AI 関数としてパッケージ化する。
+--
+-- ポイント:
+--   • 1回定義すれば、過去300件の一括処理でも 4-2 の新着レビュー処理でも「1行の関数呼び出し」で同じ品質の結果が得られる
+--   • Snowflake のスキーマオブジェクトとして RBAC 権限管理や将来の評価・最適化（AI Function Studio）の対象になる
+
+CREATE OR REPLACE AI FUNCTION tb_101.analytics.enrich_truck_review(review_ja VARCHAR)
+  RETURNS VARIANT
+  COMMENT = '日本語・PIIマスク済みレビュー1件に対し、クレーム判定・カテゴリ・観点別感情・言及メニュー・20字要約を一括で返すカスタム AI 関数'
+  AS $$
+    OBJECT_CONSTRUCT(
+      'is_complaint', AI_FILTER(
+        PROMPT('このレビューは料理・待ち時間・接客・設備・価格などに対する不満やクレームを含みますか？ {0}', review_ja)
+      ),
+      'category', AI_CLASSIFY(
+        review_ja,
+        ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing', 'Positive']
+      ):labels[0]::STRING,
+      'sentiment', AI_SENTIMENT(
+        review_ja,
+        ['Food Quality', 'Wait Time', 'Service']
+      ),
+      'mentioned_item', NULLIF(
+        AI_EXTRACT(
+          text => review_ja,
+          responseFormat => {
+            'mentioned_item': 'レビュー内で言及されている具体的なメニュー名を1つ抜き出してください。言及がなければ空文字を返してください。'
+          }
+        ):response:mentioned_item::STRING,
+        ''
+      ),
+      'key_issue_ja', AI_COMPLETE(
+        'claude-haiku-4-5',
+        '次のフードトラックレビューの要点を日本語20文字以内で1行に要約してください。要点のみを返してください。' || CHR(10) || review_ja
+      )::STRING
+    )::VARIANT
+  $$;
+
+-- 作成したカスタム AI 関数を全300件に1行で適用し、構造化タグ付きテーブルとして保存する（所要目安: 約30〜60秒）
+CREATE OR REPLACE TABLE tb_101.analytics.tokyo_reviews_enriched
+    COMMENT = 'カスタム AI 関数 enrich_truck_review で全300件に構造化タグを付与したテーブル'
+AS
+WITH ai_applied AS (
+    SELECT
+        review_id,
+        order_id,
+        truck_id,
+        customer_id,
+        date,
+        language,
+        truck_brand_name,
+        review_raw,
+        review_ja,
+        redacted_review_ja,
+        -- Step 3 で1つずつ試した処理が、この1行のカスタム AI 関数呼び出しで一括実行される
+        tb_101.analytics.enrich_truck_review(redacted_review_ja) AS ai
+    FROM tb_101.analytics.tokyo_reviews_clean
+)
+SELECT
+    review_id,
+    order_id,
+    truck_id,
+    customer_id,
+    date,
+    language,
+    truck_brand_name,
+    review_raw,
+    review_ja,
+    redacted_review_ja,
+    ai:is_complaint::BOOLEAN                      AS is_complaint,
+    ai:category::STRING                           AS category,
+    ai:sentiment:categories[0]:sentiment::STRING  AS overall_sentiment,
+    ai:sentiment:categories[1]:sentiment::STRING  AS food_sentiment,
+    ai:sentiment:categories[2]:sentiment::STRING  AS wait_time_sentiment,
+    ai:sentiment:categories[3]:sentiment::STRING  AS service_sentiment,
+    ai:mentioned_item::STRING                     AS mentioned_item,
+    ai:key_issue_ja::STRING                       AS key_issue_ja
+FROM ai_applied;
+
+-- 付与された構造化タグを確認（元英語レビューも日本語要約・マスク済み日本語本文で読める）
+SELECT
+    review_id,
+    language,
     truck_brand_name,
     is_complaint,
     category,
     food_sentiment,
-    ops_sentiment,
-    key_issue_ja,
-    mentioned_item
+    wait_time_sentiment,
+    service_sentiment,
+    mentioned_item,
+    key_issue_ja
 FROM tb_101.analytics.tokyo_reviews_enriched
 ORDER BY review_id
 LIMIT 10;
 
 
 -- ============================================================
--- 6. 【山場】構造化データとの JOIN — AI-Ready 統合テーブルの完成
+-- 5. 【山場】構造化データとの JOIN — 真因とリスク LTV を突き止める
 -- ============================================================
--- AI が付与したタグ（tokyo_reviews_enriched）に、自由記述の PII マスク（AI_REDACT）を加え、
--- 注文（order_header）・トラック（truck）・フランチャイズ（franchise）・出店場所（location）・
--- 東京顧客の累計売上（LTV）・VIP判定・クレーム後離反フラグを結合した実体テーブルを作成する。
---
--- ★ 4-2 の Cortex Search / Semantic View / Dashboard 2.0 / Cortex Agent すべてがこのテーブルを共通参照する。
 
+-- [5-a] まず「ブランド × シフト帯別」のクレーム率を集計してみる
+SELECT
+    r.truck_brand_name,
+    COUNT_IF(HOUR(oh.shift_start_time) < 15)                                                                 AS morning_reviews,
+    ROUND(COUNT_IF(HOUR(oh.shift_start_time) < 15 AND r.is_complaint) * 100.0
+          / NULLIF(COUNT_IF(HOUR(oh.shift_start_time) < 15), 0), 1)                                          AS morning_complaint_pct,
+    COUNT_IF(HOUR(oh.shift_start_time) >= 15)                                                                AS evening_reviews,
+    ROUND(COUNT_IF(HOUR(oh.shift_start_time) >= 15 AND r.is_complaint) * 100.0
+          / NULLIF(COUNT_IF(HOUR(oh.shift_start_time) >= 15), 0), 1)                                         AS evening_complaint_pct
+FROM tb_101.analytics.tokyo_reviews_enriched r
+JOIN tb_101.raw_pos.order_header oh
+  ON r.order_id = oh.order_id
+GROUP BY r.truck_brand_name
+ORDER BY evening_complaint_pct DESC, evening_reviews DESC;
+
+-- 疑問:
+-- The Mac Shack / Kitakata Ramen Bar / The Mega Melt の3ブランドだけ「夕方〜夜」のクレーム率が突出して高い（約80%）。
+-- なぜ料理ジャンルが全く異なる3ブランドで、同時に夜だけ問題が起きているのか？
+-- ここで、注文・トラック・フランチャイズオーナー・出店場所・東京顧客の累計売上（LTV）を結合して調べる。
+
+-- [5-b] AI タグ付きレビュー × 構造化マスタ / 顧客 LTV の統合テーブルを作成
+--       ★ 4-2 の Cortex Search / Semantic View / Cortex Agent すべてがこのテーブルを共通参照する
 CREATE OR REPLACE TABLE tb_101.analytics.tokyo_voice_x_sales
-    COMMENT = '4-1成果物: AIタグ + PIIマスク済み本文 + 構造化マスタ/顧客LTVの統合テーブル（東京2022H2・300件）'
+    COMMENT = '4-1成果物: 日本語統一・PIIマスク済みレビュー + AIタグ + 構造化マスタ/顧客LTVの統合テーブル（東京2022H2・300件）'
 AS
+-- 東京エリアでの顧客ごとの累計注文数・累計売上（LTV）・最終注文日時を集計
 WITH cust_last AS (
     SELECT
         oh.customer_id,
@@ -293,6 +368,7 @@ WITH cust_last AS (
       AND t.primary_city = 'Tokyo'
     GROUP BY oh.customer_id
 ),
+-- 東京顧客の累計 LTV 上位10%（90パーセンタイル）を VIP 基準値として算出
 ltv_thresh AS (
     SELECT
         PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY lifetime_ltv_usd) AS vip_ltv_p90
@@ -306,35 +382,38 @@ SELECT
     r.truck_id,
     r.truck_brand_name,
     t.franchise_id::VARCHAR                                                         AS franchise_id,
+    -- franchise_flag = 0 は直営（HQ）、1 はフランチャイズオーナー名を表示
     IFF(t.franchise_flag = 0, 'Corporate (HQ)', f.first_name || ' ' || f.last_name) AS franchise_owner,
     IFF(t.franchise_flag = 0, '直営', 'フランチャイズ')                             AS ownership_type,
+    -- EV トラックか非 EV トラックかを日本語ラベル化
     IFF(t.ev_flag = 1, 'EV', '非EV')                                                AS vehicle_type,
+    -- シフト開始時刻 15時以降を「夕方〜夜」、それ以前を「朝〜昼」に区分
     IFF(HOUR(oh.shift_start_time) >= 15, '夕方〜夜', '朝〜昼')                      AS shift_band,
     l.location                                                                      AS location_name,
     r.customer_id::VARCHAR                                                          AS customer_id,
     oh.order_total::FLOAT                                                           AS order_total_usd,
     cl.lifetime_ltv_usd::FLOAT                                                      AS lifetime_ltv_usd,
     cl.lifetime_orders,
+    -- 累計 LTV が東京顧客の上位10%以上なら VIP と判定
     COALESCE(cl.lifetime_ltv_usd >= lt.vip_ltv_p90, FALSE)                          AS is_vip,
+    -- 2022年7〜9月の当該注文が最終注文（10月以降に再来店なし）なら離反フラグを TRUE に設定
     COALESCE(
         oh.order_ts = cl.last_order_ts
         AND cl.last_order_ts >= '2022-07-01'::TIMESTAMP_NTZ
         AND cl.last_order_ts <  '2022-10-01'::TIMESTAMP_NTZ,
         FALSE
     )                                                                               AS is_churned_after_review,
-    r.review,
-    -- メール・携帯番号パターンを含む行のみ AI_REDACT で氏名・連絡先をマスク（約3秒で完了）
-    IFF(
-        REGEXP_LIKE(r.review, '.*(@|0[789]0-[0-9]{4}-[0-9]{4}).*'),
-        AI_REDACT(r.review),
-        r.review
-    )                                                                               AS redacted_review,
+    r.review_raw,
+    r.review_ja,
+    r.redacted_review_ja,
     r.is_complaint,
     r.category,
+    r.overall_sentiment,
     r.food_sentiment,
-    r.ops_sentiment,
-    r.key_issue_ja,
-    r.mentioned_item
+    r.wait_time_sentiment,
+    r.service_sentiment,
+    r.mentioned_item,
+    r.key_issue_ja
 FROM tb_101.analytics.tokyo_reviews_enriched r
 JOIN tb_101.raw_pos.order_header oh
   ON r.order_id = oh.order_id
@@ -348,70 +427,54 @@ LEFT JOIN cust_last cl
   ON r.customer_id = cl.customer_id
 CROSS JOIN ltv_thresh lt;
 
--- 4-2 の Cortex Search 自動差分更新（INCREMENTAL）用に CHANGE_TRACKING を有効化
-ALTER TABLE tb_101.analytics.tokyo_voice_x_sales SET CHANGE_TRACKING = TRUE;
-
--- ビュー名参照との互換用エイリアスビュー
-CREATE OR REPLACE VIEW tb_101.analytics.tokyo_voice_x_sales_v AS
-SELECT * FROM tb_101.analytics.tokyo_voice_x_sales;
-
--- 【山場クエリ】オーナー × 車両タイプ × シフト帯別のクレーム率・リスク LTV・離反顧客数
+-- [5-c]【山場クエリ】オーナー × 車両タイプ × シフト帯別の担当ブランド・クレーム率・リスク LTV・離反顧客数
 SELECT
     franchise_id,
     franchise_owner,
     vehicle_type,
     shift_band,
+    -- [5-a] で問題が見えた3ブランドが誰の配下にあるかを一覧表示して真因を可視化
+    LISTAGG(DISTINCT truck_brand_name, ', ') WITHIN GROUP (ORDER BY truck_brand_name) AS brands,
     COUNT(*)                                                                           AS review_cnt,
     ROUND(COUNT_IF(is_complaint) * 100.0 / COUNT(*), 1)                                AS complaint_rate_pct,
-    COUNT_IF(is_complaint AND food_sentiment = 'positive' AND ops_sentiment = 'negative') AS food_ok_ops_ng_cnt,
+    -- 料理の評価は positive なのに、待ち時間または接客が negative な件数（＝味ではなく運営の問題）
+    COUNT_IF(
+        is_complaint
+        AND food_sentiment = 'positive'
+        AND (wait_time_sentiment = 'negative' OR service_sentiment = 'negative')
+    )                                                                                  AS food_ok_ops_ng_cnt,
     COUNT_IF(is_complaint AND is_vip)                                                  AS complaint_vip_cnt,
     COUNT_IF(is_complaint AND is_churned_after_review)                                 AS churned_after_complaint_cnt,
     ROUND(SUM(IFF(is_complaint, ZEROIFNULL(lifetime_ltv_usd), 0)), 0)                  AS at_risk_ltv_usd
 FROM tb_101.analytics.tokyo_voice_x_sales
-GROUP BY ALL
+GROUP BY franchise_id, franchise_owner, vehicle_type, shift_band
 ORDER BY at_risk_ltv_usd DESC;
 
 -- 発見:
--- Step 2 でバラバラに見えていた3ブランド（The Mac Shack / Kitakata Ramen Bar / The Mega Melt）は、
--- すべて同一フランチャイズオーナー「#181 Edward Clark」が運営する非EVトラックだったことが判明！
--- ・Edward Clark（非EV）・夕方〜夜: クレーム率 80.0%、リスクLTV $136,704（2位の約15倍）、VIP 28名、離反 24名
--- ・Edward Clark（非EV）・朝〜昼  : クレーム率 13.3%、離反 0名（昼シフトは問題なし）
--- ・Laura Perez（EV 3台）・夕方〜夜: クレーム率 11.1%、リスクLTV $9,133、離反 0名（夜でもEV＋複数名体制は安定）
+-- brands 列を見ると、[5-a] でバラバラに見えていた3ブランド（Kitakata Ramen Bar / The Mac Shack / The Mega Melt）は
+-- すべて同一フランチャイズオーナー「#181 Edward Clark」が運営する非 EV トラックだったことが一目で判明！
+-- ・Edward Clark（非EV）・夕方〜夜: クレーム率・リスク LTV・VIP クレーム・離反顧客数が突出（料理は好評で運営が不満）
+-- ・Edward Clark（非EV）・朝〜昼  : クレーム率は低く離反も少ない（昼シフトは問題なし）
+-- ・Laura Perez（EV）・夕方〜夜   : 同じ夜間帯でも EV＋複数名体制で安定しており低クレーム
 
--- 2オーナー（Edward Clark vs Laura Perez）のクレームカテゴリ内訳比較
+-- [5-d] 対照的な2オーナー（Edward Clark vs Laura Perez）のクレームカテゴリ内訳比較
 SELECT
     franchise_owner,
+    vehicle_type,
     shift_band,
     category,
     COUNT(*) AS complaint_cnt
 FROM tb_101.analytics.tokyo_voice_x_sales
 WHERE franchise_owner IN ('Edward Clark', 'Laura Perez')
   AND is_complaint
-GROUP BY ALL
+GROUP BY franchise_owner, vehicle_type, shift_band, category
 ORDER BY franchise_owner, shift_band, complaint_cnt DESC;
 
 
 -- ============================================================
--- 7. 伏線回収① AI_REDACT — 自由記述に紛れた個人情報のマスク確認
+-- 6. AI_SIMILARITY — 類似レビュー検索と「4-2 Cortex Search」への橋渡し
 -- ============================================================
--- 3章（Horizon ガバナンス）の列単位マスキングポリシーでは、自由記述テキストの途中に書かれた
--- 氏名・携帯番号・メールアドレスまでは隠せない。
--- AI_REDACT により、文脈（ぬるい・返金希望など）を残したまま連絡先だけが [NAME] [PHONE_NUMBER] [EMAIL] に伏せられる。
-
-SELECT
-    review_id,
-    franchise_owner,
-    shift_band,
-    review,
-    redacted_review
-FROM tb_101.analytics.tokyo_voice_x_sales
-WHERE review <> redacted_review
-ORDER BY review_id;
-
-
--- ============================================================
--- 8. 伏線回収② AI_SIMILARITY — 類似クレーム検索と「4-2 Cortex Search」への橋渡し
--- ============================================================
+-- 日本語・PIIマスク済み本文（redacted_review_ja）に対し、
 -- 代表的な不満文「夜の時間帯にワンオペで20分以上待たされ、料理がぬるくなっていた」との意味的な近さを計算する。
 
 SELECT
@@ -420,27 +483,28 @@ SELECT
     vehicle_type,
     shift_band,
     is_complaint,
-    ROUND(AI_SIMILARITY(review, '夜の時間帯にワンオペで20分以上待たされ、料理がぬるくなっていた'), 3) AS sim_score,
-    redacted_review
+    ROUND(AI_SIMILARITY(redacted_review_ja, '夜の時間帯にワンオペで20分以上待たされ、料理がぬるくなっていた'), 3) AS sim_score,
+    redacted_review_ja
 FROM tb_101.analytics.tokyo_voice_x_sales
 ORDER BY sim_score DESC
 LIMIT 5;
 
--- 考察（4-2 Cortex Search が必要になる2つの壁）:
--- 1) スケールの壁: 300件ならその場で計算できるが、12万件〜数百万件に対して毎回全行比較するのは非現実的。
--- 2) 評価の向きの壁: 上位5件の中に「21時過ぎでも複数スタッフで熱々だった」という EV トラックの称賛レビューが混入する。
---    話題（夜・人数・温度）が近いだけで評価が逆の文を除外するには、ハイブリッド検索＋AIタグ属性フィルタを持つ Cortex Search が必要。
+-- 考察（4-2 で Cortex Search が必要になる2つの壁）:
+-- 1) スケールの壁: 300件なら毎回全行計算できるが、数十万件〜数百万件に対して都度フルスキャンするのは非現実的。
+-- 2) 評価の向きの壁: 話題（夜・人数・温度）が似ているだけで「夜でも複数スタッフで熱々だった」という称賛レビューが
+--    上位に混入する場合がある。検索品質と構造化タグによる絞り込みを両立するには Cortex Search が必要。
 
 
 -- ============================================================
--- 9. AI_AGG ＋ Must① — 改善アクション集約 ＆ 役員向け HTML レポート生成
+-- 7. AI_AGG ＋ HTML レポート — 改善アクション集約 ＆ 役員向けブリーフ生成
 -- ============================================================
--- 特定した「#181 Edward Clark × 夕方〜夜」のクレーム48件を AI_AGG で1回で要約し、来週からの改善案に落とし込む。
+-- 特定した「#181 Edward Clark × 夕方〜夜」のクレーム（PIIマスク済み日本語本文）を AI_AGG で一括集約し、
+-- 根本原因3つと来週から現場で実行できる具体的な改善アクションを日本語で提案させる。
 
 SELECT
     COUNT(*) AS target_complaint_count,
     AI_AGG(
-        redacted_review,
+        redacted_review_ja,
         'これは東京のあるフードトラック事業者（#181 Edward Clark）の夕方〜夜シフトに寄せられたクレームです。根本原因を3つに整理し、それぞれに対して現場で来週から実行できる具体的な改善アクションを日本語で簡潔に提案してください。'
     ) AS action_plan_ja
 FROM tb_101.analytics.tokyo_voice_x_sales
@@ -449,22 +513,25 @@ WHERE franchise_id = '181'
   AND is_complaint;
 
 /*--------------------------------------------------------------------------------------------------
- 【Must① ハンズオン体験】CoCo in Snowsight で役員向け「緊急改善ブリーフ」HTML レポートを作成する
+ 【ハンズオン体験】CoCo in Snowsight で役員向け「緊急改善ブリーフ」HTML レポートを作成する
+  意図: 4-1 で突き止めた真因と金額インパクトを、Snowflake のテーブル権限を持たない役員にも
+        1枚の静的スナップショットとして即共有し、来週の対策判断へつなげる。
 
  1. Snowsight 右下の CoCo (Cortex Code) パネルを開く（または Workspaces の + Add New » Report）
  2. 以下のプロンプトをそのまま貼り付けて送信し、1枚の HTML レポートを生成・プレビューする:
 
 tb_data_engineer ロールと tb_de_wh ウェアハウスを使ってください。
-TB_101.ANALYTICS.TOKYO_VOICE_X_SALES を分析し、Tasty Bytes 日本事業部の役員向けに
+TB_101.ANALYTICS.TOKYO_VOICE_X_SALES を分析し、Tasty Bytes 日本事業部の役員が来週の対策を即決できるよう、
 「東京フードトラック運営 緊急改善ブリーフ」の HTML レポートを作成してください。
 
-含める内容:
-1. エグゼクティブ KPI カード（対象レビュー数、全体クレーム率、Edward Clark 夜シフトのクレーム率、リスクLTV合計、クレーム後離反顧客数）
-2. 「非構造化だけでは見えなかった真因」の比較チャート:
-   - ブランド×シフト帯別クレーム率 vs フランチャイズオーナー×シフト帯別リスクLTVの対比
-   - 料理の評価（food_sentiment）と運営評価（ops_sentiment）のギャップ
-3. クレーム後に離反した高LTV顧客（VIP）の優先フォローリスト上位5件（必ず PII マスク済みの redacted_review 列を使用）
-4. AI_AGG で集約した Edward Clark 夜シフト向けの具体的な改善アクション3点
+含める内容と意図:
+1. エグゼクティブ KPI カード（問題の規模と緊急度を一目で伝える）:
+   対象レビュー数、全体クレーム率、Edward Clark 夜シフトのクレーム率、リスクLTV合計、クレーム後離反顧客数
+2. 「非構造化だけでは見えなかった真因」の比較チャート（構造化 JOIN で初めて見えた本質を伝える）:
+   - ブランド×シフト帯別クレーム率 vs フランチャイズオーナー×シフト帯別リスクLTV（担当ブランド名も明示）の対比
+   - 料理の評価（food_sentiment）と運営評価（wait_time_sentiment / service_sentiment）のギャップ（味ではなく現場運営が原因であることの証明）
+3. クレーム後に離反した高LTV顧客（VIP）の優先フォローリスト上位5件（即座のリカバリー対象を示す。必ず日本語統一・PIIマスク済みの redacted_review_ja 列を使用）
+4. AI_AGG で集約した Edward Clark 夜シフト向けの具体的な改善アクション3点（来週から現場で動く打ち手の合意用）
 
 デザイン: 白背景ベースのクリーンなビジネスレポート調（アクセントカラー #29B5E8）。日本語で作成してください。
 --------------------------------------------------------------------------------------------------*/
