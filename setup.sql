@@ -495,6 +495,37 @@ cl.last_name, cl.phone_number, cl.e_mail;
   JOIN raw_pos.menu m
       ON m.menu_type_id = t.menu_type_id;
 
+-- tokyo_customer_ltv_v ビュー（東京エリア顧客の累計 LTV・VIP 判定・最終注文日時）
+CREATE OR REPLACE VIEW tb_101.harmonized.tokyo_customer_ltv_v
+COMMENT = '東京エリア顧客ごとの累計注文数・累計売上(LTV)・上位10% VIPフラグ・最終注文日時'
+AS
+WITH cust_stats AS (
+    SELECT
+        oh.customer_id,
+        MAX(oh.order_ts)    AS last_order_ts,
+        COUNT(*)            AS lifetime_orders,
+        SUM(oh.order_total) AS lifetime_ltv_usd
+    FROM tb_101.raw_pos.order_header oh
+    JOIN tb_101.raw_pos.truck t
+      ON oh.truck_id = t.truck_id
+    WHERE oh.customer_id IS NOT NULL
+      AND t.primary_city = 'Tokyo'
+    GROUP BY oh.customer_id
+),
+ltv_thresh AS (
+    SELECT
+        PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY lifetime_ltv_usd) AS vip_ltv_p90
+    FROM cust_stats
+)
+SELECT
+    c.customer_id,
+    c.last_order_ts,
+    c.lifetime_orders,
+    c.lifetime_ltv_usd::FLOAT                             AS lifetime_ltv_usd,
+    COALESCE(c.lifetime_ltv_usd >= lt.vip_ltv_p90, FALSE) AS is_vip
+FROM cust_stats c
+CROSS JOIN ltv_thresh lt;
+
 /*--
  • Analytics ビューの作成
 --*/

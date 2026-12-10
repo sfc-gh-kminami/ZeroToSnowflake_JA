@@ -1,26 +1,25 @@
 /***************************************************************************************************
 Asset:        Zero to Snowflake - AI-Ready 統合データを検索・指標・BI・Agent・継続運用に展開する (4-2)
-Version:      v6
+Version:      v7
 Copyright(c): 2026 Snowflake Inc. All rights reserved.
 
 ストーリー:
-  4-1 で作成した AI-Ready 統合テーブル（TB_101.ANALYTICS.TOKYO_VOICE_X_SALES）と
-  カスタム AI 関数（TB_101.ANALYTICS.ENRICH_TRUCK_REVIEW）を共通土台に、
+  4-1 で作成した AI-Ready 統合テーブル（TB_101.ANALYTICS.TOKYO_VOICE_X_SALES）を共通土台に、
   ① ハイブリッド検索（Cortex Search）、② 公式指標辞書（Semantic View ＋ Cortex Analyst）、
   ③ 定点モニタリング BI（Dashboard 2.0）、④ 構造化×非構造化を自律横断する Cortex Agent（CoWork）、
-  ⑤ 翌月の新着レビューにも 4-1 のカスタム AI 関数をそのまま1行で適用する継続運用パターンまで構築する。
+  ⑤ 翌月の新着レビューにもカスタム AI 関数を1行で適用する継続運用パターンまで構築する。
 
 目次:
   0. セッションの初期設定
-  1. Cortex Search Service      — AI_SIMILARITY の2つの壁をハイブリッド検索＋AIタグ属性で解消（日本語・PII保護付き）
+  1. Cortex Search Service      — 日本語・PIIマスク済み本文 × AIタグ属性フィルタの高速ハイブリッド検索
   2. Semantic View & Analyst    — 構造化指標の公式辞書化と「答えられる質問 / 答えられない質問」の確認
   3. Dashboard 2.0 (.dash)      — 現場の定点モニタリング BI の生成と Chart Actions 連動
   4. Cortex Agent & CoWork      — Cortex Analyst × Cortex Search を自律連携させるエージェント構築
-  5. 継続運用デモ               — 4-1 で作成したカスタム AI 関数を新着レビュー（日英・PII混在）へ1行で適用
+  5. 継続運用デモ               — カスタム AI 関数（CREATE AI FUNCTION）を新着レビュー（日英・PII混在）へ1行で適用
 
 前提条件:
   - setup.sql および scripts/vignette-4_1.sql 実行済み
-  - TB_101.ANALYTICS.TOKYO_VOICE_X_SALES および TB_101.ANALYTICS.ENRICH_TRUCK_REVIEW が存在すること
+  - TB_101.ANALYTICS.TOKYO_VOICE_X_SALES が存在すること
 ***************************************************************************************************/
 
 -- ============================================================
@@ -33,13 +32,14 @@ USE DATABASE tb_101;
 USE WAREHOUSE tb_de_wh;
 
 -- クエリ履歴から本ハンズオンの実行を識別するためのタグを設定
-ALTER SESSION SET query_tag = '{"origin":"sf_sit-is","name":"tb_zts","version":{"major":1,"minor":6},"attributes":{"is_quickstart":1,"source":"tastybytes","vignette":"cortex_ai_production_4_2"}}';
+ALTER SESSION SET query_tag = '{"origin":"sf_sit-is","name":"tb_zts","version":{"major":1,"minor":7},"attributes":{"is_quickstart":1,"source":"tastybytes","vignette":"cortex_ai_production_4_2"}}';
 
 
 -- ============================================================
 -- 1. Cortex Search — 日本語・PIIマスク済み本文 × AIタグ属性フィルタのハイブリッド検索
 -- ============================================================
--- 4-1 Step 6 の AI_SIMILARITY で確認した「スケールの壁」と「評価の向きの壁」を解消する。
+-- 大量のレビュー本文を毎回フルスキャンせずに高速検索でき、4-1 で付与した AI タグや構造化属性で
+-- 正確に絞り込めるハイブリッド検索サービス（ベクトル検索＋キーワード検索＋再ランキング）を作成する。
 -- ポイント:
 --   • ON 列には日本語統一・PIIマスク済みの redacted_review_ja を指定 → 元英語レビューも日本語で検索でき、個人情報も漏れない
 --   • PRIMARY KEY には VARCHAR 型が必要なため TO_VARCHAR(review_id) AS review_key を指定
@@ -65,14 +65,12 @@ AS (
       shift_band,
       vehicle_type,
       truck_brand_name,
-      is_vip,
-      key_issue_ja
+      is_vip
   FROM tb_101.analytics.tokyo_voice_x_sales
 );
 
--- [1-a] 4-1 Step 6（AI_SIMILARITY）と全く同じ検索文をフィルタなしで実行
---       → ベクトル検索＋キーワード検索＋再ランキングのハイブリッド検索により、
---         該当クレームが上位に集まることを確認する
+-- [1-a] フィルタなしのハイブリッド検索 — ベクトル検索＋キーワード検索＋再ランキングにより、
+--       意図に合うクレームが上位に集まることを確認する
 SELECT
     value:review_id::INT             AS review_id,
     value:truck_brand_name::STRING   AS truck_brand_name,
@@ -176,14 +174,7 @@ CREATE OR REPLACE SEMANTIC VIEW tb_101.semantic_layer.tokyo_voice_sales_sv
     rv.customer_ltv           AS lifetime_ltv_usd COMMENT = '顧客の累計購入額(USD)',
     rv.complaint_flag         AS IFF(is_complaint, 1, 0) COMMENT = 'クレーム判定フラグ(1/0)',
     rv.at_risk_ltv            AS IFF(is_complaint, ZEROIFNULL(lifetime_ltv_usd), 0) COMMENT = 'クレーム顧客の累計LTV(USD)',
-    rv.churned_complaint_flag AS IFF(is_complaint AND is_churned_after_review, 1, 0) COMMENT = 'クレーム後離反フラグ(1/0)',
-    rv.food_ok_ops_ng_flag    AS IFF(
-                                    is_complaint
-                                    AND food_sentiment = 'positive'
-                                    AND (wait_time_sentiment = 'negative' OR service_sentiment = 'negative'),
-                                    1,
-                                    0
-                                 ) COMMENT = '料理は高評価だが待ち時間または接客が不満のフラグ(1/0)'
+    rv.churned_complaint_flag AS IFF(is_complaint AND is_churned_after_review, 1, 0) COMMENT = 'クレーム後離反フラグ(1/0)'
   )
   DIMENSIONS (
     rv.franchise_owner  AS franchise_owner WITH SYNONYMS = ('オーナー', 'フランチャイズオーナー', 'owner')
@@ -213,8 +204,6 @@ CREATE OR REPLACE SEMANTIC VIEW tb_101.semantic_layer.tokyo_voice_sales_sv
     rv.churned_after_complaint AS SUM(rv.churned_complaint_flag)
                                WITH SYNONYMS = ('離反顧客数', 'クレーム後離反数')
                                COMMENT = 'クレーム後に再来店していない顧客数',
-    rv.food_ok_ops_ng_count    AS SUM(rv.food_ok_ops_ng_flag)
-                               WITH SYNONYMS = ('味は良いが運営が悪い件数', '味◎運営×件数'),
     rv.total_sales_usd         AS ROUND(SUM(rv.order_total), 0)
                                WITH SYNONYMS = ('売上', '注文売上合計')
   )
@@ -222,15 +211,15 @@ CREATE OR REPLACE SEMANTIC VIEW tb_101.semantic_layer.tokyo_voice_sales_sv
   AI_SQL_GENERATION $$
 - ランキングや比較では、特に指定がない限りリスクLTV（at_risk_ltv_usd）またはクレーム率（complaint_rate_pct）の降順で並べること。
 - シフト帯の値は '朝〜昼' または '夕方〜夜'、車両タイプの値は 'EV' または '非EV' を使用すること。
-- 個別の口コミ本文（具体的な発言内容）は本 Semantic View には含まれないため、Cortex Search の利用を案内すること。
+- 個別の口コミ本文（具体的な発言内容）は本 Semantic View に含まれないため、Cortex Search の利用を案内すること。
 $$;
 
--- Semantic View を SQL から直接クエリし、4-1 Step 5-c の山場クエリと数値が完全一致することを確認
+-- Semantic View を SQL から直接クエリし、4-1 Step 3-c の山場クエリと数値が完全一致することを確認
 SELECT *
 FROM SEMANTIC_VIEW(
     tb_101.semantic_layer.tokyo_voice_sales_sv
     DIMENSIONS rv.franchise_owner, rv.vehicle_type, rv.shift_band
-    METRICS rv.review_count, rv.complaint_rate_pct, rv.at_risk_ltv_usd, rv.churned_after_complaint, rv.food_ok_ops_ng_count
+    METRICS rv.review_count, rv.complaint_rate_pct, rv.at_risk_ltv_usd, rv.churned_after_complaint
 )
 ORDER BY at_risk_ltv_usd DESC
 LIMIT 8;
@@ -274,7 +263,7 @@ TB_101.SEMANTIC_LAYER.TOKYO_VOICE_SALES_SV（明細表のみ TB_101.ANALYTICS.TO
 - 横棒グラフ（どのオーナーで異常が起きても自動で1位に浮かび上がる監視）: オーナー × シフト帯別 リスクLTV 上位ランキング（車両タイプで色分け）
 - 積み上げ棒グラフ（対策前後の時系列変化と課題種別の増減を監視）: 月別（review_month）× 課題カテゴリ別（category、Positive除外）のクレーム件数推移
 - グループ棒グラフ（ブランド軸の異常も取りこぼさず検知）: ブランド × シフト帯別 クレーム率
-- 明細テーブル（異変を見つけた瞬間に安全な一次データで生の声を確認）: クレーム明細（LTV順・日本語統一＆PIIマスク済みの redacted_review_ja 列と key_issue_ja 列を表示）
+- 明細テーブル（異変を見つけた瞬間に安全な一次データで生の声を確認）: クレーム明細（LTV順・課題カテゴリ category 列と日本語統一＆PIIマスク済みの redacted_review_ja 列を表示）
 - 共通フィルタ（全体監視から任意の現場へ絞り込み）: FRANCHISE_OWNER、SHIFT_BAND
 
   3. 表示されたら続けてもう1ターン CoCo に指示し、全体監視→異常箇所への即座のドリルダウンを体験する:
@@ -364,11 +353,22 @@ SELECT
 
 
 -- ============================================================
--- 5. 継続運用デモ — 4-1 で作ったカスタム AI 関数を新着レビューにそのまま適用する
+-- 5. 継続運用デモ — カスタム AI 関数を新着レビューにそのまま適用する
 -- ============================================================
--- 翌月（11月）に新しいレビューが到着しても、4-1 の長いロジックを書き直す必要はない。
+-- 翌月（11月）に新しいレビューが到着しても、毎回 AI_CLASSIFY のカテゴリ定義を書き直す必要はない。
 -- 日本語統一（AI_TRANSLATE）＋個人情報マスク（AI_REDACT）のあと、
--- 4-1 Step 4 で作成したカスタム AI 関数 enrich_truck_review(...) を1行呼ぶだけで同じ構造化タグが付与される。
+-- 4-1 Appendix で紹介したカスタム AI 関数 classify_truck_review(...) を1行呼ぶだけで同じ基準で分類できる。
+-- ※ 4-1 Appendix をスキップした場合でも動くよう IF NOT EXISTS で作成する
+
+CREATE AI FUNCTION IF NOT EXISTS tb_101.analytics.classify_truck_review(review_ja VARCHAR)
+  RETURNS VARCHAR
+  COMMENT = '日本語・PIIマスク済みレビュー1件を6カテゴリ（5課題＋Positive）に分類するカスタム AI 関数'
+  AS $$
+    AI_CLASSIFY(
+      review_ja,
+      ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing', 'Positive']
+    ):labels[0]::VARCHAR
+  $$;
 
 WITH incoming_november_reviews(review_id, language, review) AS (
     SELECT * FROM VALUES
@@ -380,35 +380,30 @@ cleaned AS (
     SELECT
         review_id,
         language,
-        -- 4-1 Step 1〜2 と同じ前処理: 英語は日本語化し、連絡先は PII マスクして VARCHAR 文字列化する
+        -- 4-1 Step 1 と同じ前処理: 英語は日本語化し、連絡先は PII マスクして VARCHAR 文字列化する
         AI_REDACT(IFF(language = 'ja', review, AI_TRANSLATE(review, '', 'ja')))::VARCHAR AS redacted_review_ja
     FROM incoming_november_reviews
 ),
-enriched AS (
+classified AS (
     SELECT
         review_id,
         language,
         redacted_review_ja,
-        -- 4-1 Step 4 で作成したカスタム AI 関数をそのまま1行で再利用
-        tb_101.analytics.enrich_truck_review(redacted_review_ja) AS ai
+        -- カスタム AI 関数を1行で再利用
+        tb_101.analytics.classify_truck_review(redacted_review_ja) AS category
     FROM cleaned
 )
 SELECT
     review_id,
     language,
-    redacted_review_ja,
-    ai:is_complaint::BOOLEAN                      AS is_complaint,
-    ai:category::STRING                           AS category,
-    ai:sentiment:categories[1]:sentiment::STRING  AS food_sentiment,
-    ai:sentiment:categories[2]:sentiment::STRING  AS wait_time_sentiment,
-    ai:sentiment:categories[3]:sentiment::STRING  AS service_sentiment,
-    ai:mentioned_item::STRING                     AS mentioned_item,
-    ai:key_issue_ja::STRING                       AS key_issue_ja
-FROM enriched
+    (category <> 'Positive') AS is_complaint,
+    category,
+    redacted_review_ja
+FROM classified
 ORDER BY review_id;
 
 -- まとめ:
--- 新着レビューが到着しても、前処理（AI_TRANSLATE / AI_REDACT）＋カスタム AI 関数 enrich_truck_review で
+-- 新着レビューが到着しても、前処理（AI_TRANSLATE / AI_REDACT）＋カスタム AI 関数 classify_truck_review で
 -- 自動的に AI-Ready 化され、Cortex Search（TARGET_LAG で自動差分更新）と Semantic View を通じて
 -- Dashboard 2.0 と Cortex Agent へそのまま反映される。
 -- さらに精度評価や低コストモデルへの自動最適化を行いたい場合は、Cortex AI Function Studio
