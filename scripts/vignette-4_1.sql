@@ -5,20 +5,20 @@ Copyright(c): 2026 Snowflake Inc. All rights reserved.
 
 核メッセージ:
   生の非構造化データ（口コミ）は、言語が混在し個人情報も含まれるため、そのままでは集計も安全な共有もできない。
-  非構造化データにもメダリオンアーキテクチャの考え方を適用し、4つの AI 関数で段階的に価値を高める:
+  非構造化データにもメダリオンアーキテクチャの考え方を適用し、5つの AI 関数で段階的に価値を高める:
     • Bronze (生データ)  : 日英混在・個人情報入りの口コミ（truck_reviews_v）
     • Silver (Clean)     : AI_TRANSLATE（日本語統一）＋ AI_REDACT（個人情報マスク）
-    • Silver+ (Enrich)   : AI_CLASSIFY（課題カテゴリ分類・クレーム有無の構造化）
+    • Silver+ (Enrich)   : AI_FILTER（クレーム判定）＋ AI_CLASSIFY（話題5カテゴリ分類）を1クエリで同時付与
     • Gold (構造化 JOIN) : 注文・トラック・オーナー・顧客 LTV と結合して真因と金額インパクトを特定
     • 活用               : AI_AGG で改善アクションを集約 ＋ CoCo で役員向け HTML レポート生成
 
 目次:
   0. Bronze — セッションの初期設定・対象データの確認（東京 2022年7〜10月 300件）
   1. Silver — AI_TRANSLATE ＋ AI_REDACT で日本語統一・PIIマスク済みテーブルを作成
-  2. Silver+ — AI_CLASSIFY で課題カテゴリ分類とクレーム判定を付与
+  2. Silver+ — AI_FILTER ＋ AI_CLASSIFY を1クエリで実行し、クレーム判定と話題5カテゴリを付与
   3. 【山場】Gold — 構造化データとの JOIN で真因（オーナー・時間帯）とリスク LTV を特定
   4. 活用 — AI_AGG で現場改善アクション集約 ＆ CoCo で役員向け HTML レポート生成
-  Appendix. CREATE AI FUNCTION — 分類ロジックを再利用可能なカスタム AI 関数として登録
+  Appendix. CREATE AI FUNCTION — AI_FILTER ＋ AI_CLASSIFY を1つのカスタム AI 関数として登録
 
 前提条件:
   - setup.sql 実行済み（tb_101.harmonized.truck_reviews_v / tokyo_customer_ltv_v が存在すること）
@@ -154,49 +154,35 @@ ORDER BY review_id;
 
 
 -- ============================================================
--- 2. Silver+（Enrich）— AI_CLASSIFY で課題カテゴリとクレーム有無を構造化
+-- 2. Silver+（Enrich）— AI_FILTER ＋ AI_CLASSIFY を1クエリで同時適用する
 -- ============================================================
--- 自由記述を集計可能にするため、6カテゴリ（5つの課題カテゴリ＋称賛の受け皿 'Positive'）に分類する。
--- ポイント:
---   • 'Positive' を選択肢に含めることで、1回の AI_CLASSIFY 呼び出しだけで
---     「課題カテゴリ」と「クレーム有無（category <> 'Positive'）」を同時に付与できる。
---   • 複数関数を重複して呼ぶより SQL がシンプルになり、AI クレジット（トークン）も抑えられる。
+-- 1つの SELECT クエリの中で、複数の AI 関数を同時に並べて使える。
+-- ここでは役割（軸）をきれいに2つに分ける:
+--   • AI_FILTER   : 評価の向き（クレーム・不満を含むか TRUE / FALSE）
+--   • AI_CLASSIFY : 話題の領域（何についての言及か 5カテゴリ）
+-- ※ 1つの AI_CLASSIFY に 'Positive' と話題を混ぜると、「料理が美味しかった」のような称賛も
+--    'Food Quality' に入ってしまいクレームと区別できなくなるため、2関数で軸を分離する。
 
--- [2-a] まず代表的な8件で AI_CLASSIFY の分類結果を確認する
+-- [2-a] まず代表的な8件で AI_FILTER と AI_CLASSIFY の出力を同時に確認する
 SELECT
     review_id,
     truck_brand_name,
+    AI_FILTER(
+        PROMPT('このレビューは料理・待ち時間・接客・設備・価格などに対する不満やクレームを含みますか？ {0}', redacted_review_ja)
+    ) AS is_complaint,
     AI_CLASSIFY(
         redacted_review_ja,
-        ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing', 'Positive']
+        ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing']
     ):labels[0]::STRING AS category,
     redacted_review_ja
 FROM tb_101.analytics.tokyo_reviews_clean
 WHERE review_id IN (200001, 200003, 200026, 200062, 200091, 200169, 200237, 200276)
 ORDER BY review_id;
 
--- [2-b] 全300件に AI_CLASSIFY を適用し、構造化タグ付きの Silver+（Enrich）テーブルを作成する（所要目安: 約20〜40秒）
+-- [2-b] 全300件に AI_FILTER ＋ AI_CLASSIFY を1クエリで適用し、Silver+（Enrich）テーブルを作成する（所要目安: 約25〜45秒）
 CREATE OR REPLACE TABLE tb_101.analytics.tokyo_reviews_enriched
-    COMMENT = 'Silver+(Enrich): AI_CLASSIFY で全300件に課題カテゴリとクレームフラグを付与したテーブル'
+    COMMENT = 'Silver+(Enrich): AI_FILTER（クレーム判定）＋ AI_CLASSIFY（話題5カテゴリ）を全300件に付与したテーブル'
 AS
-WITH classified AS (
-    SELECT
-        review_id,
-        order_id,
-        truck_id,
-        customer_id,
-        date,
-        language,
-        truck_brand_name,
-        review_raw,
-        review_ja,
-        redacted_review_ja,
-        AI_CLASSIFY(
-            redacted_review_ja,
-            ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing', 'Positive']
-        ):labels[0]::STRING AS category
-    FROM tb_101.analytics.tokyo_reviews_clean
-)
 SELECT
     review_id,
     order_id,
@@ -208,14 +194,21 @@ SELECT
     review_raw,
     review_ja,
     redacted_review_ja,
-    category,
-    (category <> 'Positive') AS is_complaint
-FROM classified;
+    AI_FILTER(
+        PROMPT('このレビューは料理・待ち時間・接客・設備・価格などに対する不満やクレームを含みますか？ {0}', redacted_review_ja)
+    ) AS is_complaint,
+    AI_CLASSIFY(
+        redacted_review_ja,
+        ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing']
+    ):labels[0]::STRING AS category
+FROM tb_101.analytics.tokyo_reviews_clean;
 
--- 付与された構造化タグを確認
+-- 付与された構造化タグと、次の Step 3 で構造化データと JOIN するキー列（order_id / truck_id / customer_id）を確認
 SELECT
     review_id,
-    language,
+    order_id,
+    truck_id,
+    customer_id,
     truck_brand_name,
     is_complaint,
     category,
@@ -377,29 +370,43 @@ TB_101.ANALYTICS.TOKYO_VOICE_X_SALES を分析し、Tasty Bytes 日本事業部�
 
 
 -- ============================================================
--- Appendix. CREATE AI FUNCTION — 分類ロジックを再利用可能なカスタム AI 関数にまとめる
+-- Appendix. CREATE AI FUNCTION — AI_FILTER ＋ AI_CLASSIFY を1つのカスタム AI 関数にまとめる
 -- ============================================================
 -- 時間がある方向けの応用ステップ（4-2 Step 5 の継続運用デモでも使用）。
--- Step 2 で書いた AI_CLASSIFY のカテゴリ定義を CREATE AI FUNCTION で Snowflake オブジェクトとして登録しておくと、
---   • 翌月の新着レビュー処理でも「1行の関数呼び出し」で同じ分類基準を再利用できる
+-- Step 2 で並べた AI_FILTER と AI_CLASSIFY を CREATE AI FUNCTION で1つの関数として登録しておくと、
+--   • 翌月の新着レビュー処理でも「1行の関数呼び出し」で同じ判定・分類基準を再利用できる
 --   • RBAC 権限管理や、将来の精度評価・コスト最適化（Cortex AI Function Studio）の対象にできる
 
-CREATE OR REPLACE AI FUNCTION tb_101.analytics.classify_truck_review(review_ja VARCHAR)
-  RETURNS VARCHAR
-  COMMENT = '日本語・PIIマスク済みレビュー1件を6カテゴリ（5課題＋Positive）に分類するカスタム AI 関数'
+CREATE OR REPLACE AI FUNCTION tb_101.analytics.enrich_truck_review(review_ja VARCHAR)
+  RETURNS VARIANT
+  COMMENT = '日本語・PIIマスク済みレビュー1件に対し、クレーム判定（AI_FILTER）と話題5カテゴリ（AI_CLASSIFY）を一括で返すカスタム AI 関数'
   AS $$
-    AI_CLASSIFY(
-      review_ja,
-      ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing', 'Positive']
-    ):labels[0]::VARCHAR
+    OBJECT_CONSTRUCT(
+      'is_complaint', AI_FILTER(
+        PROMPT('このレビューは料理・待ち時間・接客・設備・価格などに対する不満やクレームを含みますか？ {0}', review_ja)
+      ),
+      'category', AI_CLASSIFY(
+        review_ja,
+        ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing']
+      ):labels[0]::STRING
+    )::VARIANT
   $$;
 
 -- サンプル3件で1行呼び出しの動作を確認
+WITH sample_result AS (
+    SELECT
+        review_id,
+        truck_brand_name,
+        tb_101.analytics.enrich_truck_review(redacted_review_ja) AS ai,
+        redacted_review_ja
+    FROM tb_101.analytics.tokyo_reviews_clean
+    WHERE review_id IN (200001, 200003, 200276)
+)
 SELECT
     review_id,
     truck_brand_name,
-    tb_101.analytics.classify_truck_review(redacted_review_ja) AS category,
+    ai:is_complaint::BOOLEAN AS is_complaint,
+    ai:category::STRING      AS category,
     redacted_review_ja
-FROM tb_101.analytics.tokyo_reviews_clean
-WHERE review_id IN (200001, 200003, 200276)
+FROM sample_result
 ORDER BY review_id;

@@ -185,8 +185,8 @@ CREATE OR REPLACE SEMANTIC VIEW tb_101.semantic_layer.tokyo_voice_sales_sv
                         COMMENT = 'EV または 非EV',
     rv.shift_band       AS shift_band WITH SYNONYMS = ('シフト', 'シフト帯', '時間帯')
                         COMMENT = '朝〜昼 または 夕方〜夜',
-    rv.category         AS category WITH SYNONYMS = ('クレームカテゴリ', '課題カテゴリ', '課題')
-                        COMMENT = 'AI_CLASSIFY が付与した課題カテゴリ（Food Quality / Wait Time / Staff Service / Hygiene & Equipment / Pricing / Positive）',
+    rv.category         AS category WITH SYNONYMS = ('クレームカテゴリ', '話題カテゴリ', '課題カテゴリ', '課題')
+                        COMMENT = 'AI_CLASSIFY が付与した話題5カテゴリ（Food Quality / Wait Time / Staff Service / Hygiene & Equipment / Pricing）',
     rv.is_vip           AS is_vip WITH SYNONYMS = ('VIP', '優良顧客')
                         COMMENT = '東京累計LTV上位10%のVIP顧客フラグ',
     rv.review_date      AS review_date WITH SYNONYMS = ('日付', 'レビュー日'),
@@ -261,7 +261,7 @@ TB_101.SEMANTIC_LAYER.TOKYO_VOICE_SALES_SV（明細表のみ TB_101.ANALYTICS.TO
 各タイルには以下の監視意図を持たせてください:
 - スコアカード4枚（全体の健康状態を一目で把握）: クレーム率 / リスクLTV / 離反顧客数 / レビュー件数
 - 横棒グラフ（どのオーナーで異常が起きても自動で1位に浮かび上がる監視）: オーナー × シフト帯別 リスクLTV 上位ランキング（車両タイプで色分け）
-- 積み上げ棒グラフ（対策前後の時系列変化と課題種別の増減を監視）: 月別（review_month）× 課題カテゴリ別（category、Positive除外）のクレーム件数推移
+- 積み上げ棒グラフ（対策前後の時系列変化と課題種別の増減を監視）: 月別（review_month）× カテゴリ別（category、クレーム is_complaint = TRUE のみ）のクレーム件数推移
 - グループ棒グラフ（ブランド軸の異常も取りこぼさず検知）: ブランド × シフト帯別 クレーム率
 - 明細テーブル（異変を見つけた瞬間に安全な一次データで生の声を確認）: クレーム明細（LTV順・課題カテゴリ category 列と日本語統一＆PIIマスク済みの redacted_review_ja 列を表示）
 - 共通フィルタ（全体監視から任意の現場へ絞り込み）: FRANCHISE_OWNER、SHIFT_BAND
@@ -355,19 +355,24 @@ SELECT
 -- ============================================================
 -- 5. 継続運用デモ — カスタム AI 関数を新着レビューにそのまま適用する
 -- ============================================================
--- 翌月（11月）に新しいレビューが到着しても、毎回 AI_CLASSIFY のカテゴリ定義を書き直す必要はない。
+-- 翌月（11月）に新しいレビューが到着しても、毎回 AI_FILTER と AI_CLASSIFY を書き直す必要はない。
 -- 日本語統一（AI_TRANSLATE）＋個人情報マスク（AI_REDACT）のあと、
--- 4-1 Appendix で紹介したカスタム AI 関数 classify_truck_review(...) を1行呼ぶだけで同じ基準で分類できる。
+-- 4-1 Appendix で紹介したカスタム AI 関数 enrich_truck_review(...) を1行呼ぶだけで同じ基準でタグ付けできる。
 -- ※ 4-1 Appendix をスキップした場合でも動くよう IF NOT EXISTS で作成する
 
-CREATE AI FUNCTION IF NOT EXISTS tb_101.analytics.classify_truck_review(review_ja VARCHAR)
-  RETURNS VARCHAR
-  COMMENT = '日本語・PIIマスク済みレビュー1件を6カテゴリ（5課題＋Positive）に分類するカスタム AI 関数'
+CREATE AI FUNCTION IF NOT EXISTS tb_101.analytics.enrich_truck_review(review_ja VARCHAR)
+  RETURNS VARIANT
+  COMMENT = '日本語・PIIマスク済みレビュー1件に対し、クレーム判定（AI_FILTER）と話題5カテゴリ（AI_CLASSIFY）を一括で返すカスタム AI 関数'
   AS $$
-    AI_CLASSIFY(
-      review_ja,
-      ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing', 'Positive']
-    ):labels[0]::VARCHAR
+    OBJECT_CONSTRUCT(
+      'is_complaint', AI_FILTER(
+        PROMPT('このレビューは料理・待ち時間・接客・設備・価格などに対する不満やクレームを含みますか？ {0}', review_ja)
+      ),
+      'category', AI_CLASSIFY(
+        review_ja,
+        ['Food Quality', 'Wait Time', 'Staff Service', 'Hygiene & Equipment', 'Pricing']
+      ):labels[0]::STRING
+    )::VARIANT
   $$;
 
 WITH incoming_november_reviews(review_id, language, review) AS (
@@ -384,26 +389,26 @@ cleaned AS (
         AI_REDACT(IFF(language = 'ja', review, AI_TRANSLATE(review, '', 'ja')))::VARCHAR AS redacted_review_ja
     FROM incoming_november_reviews
 ),
-classified AS (
+enriched AS (
     SELECT
         review_id,
         language,
         redacted_review_ja,
         -- カスタム AI 関数を1行で再利用
-        tb_101.analytics.classify_truck_review(redacted_review_ja) AS category
+        tb_101.analytics.enrich_truck_review(redacted_review_ja) AS ai
     FROM cleaned
 )
 SELECT
     review_id,
     language,
-    (category <> 'Positive') AS is_complaint,
-    category,
+    ai:is_complaint::BOOLEAN AS is_complaint,
+    ai:category::STRING      AS category,
     redacted_review_ja
-FROM classified
+FROM enriched
 ORDER BY review_id;
 
 -- まとめ:
--- 新着レビューが到着しても、前処理（AI_TRANSLATE / AI_REDACT）＋カスタム AI 関数 classify_truck_review で
+-- 新着レビューが到着しても、前処理（AI_TRANSLATE / AI_REDACT）＋カスタム AI 関数 enrich_truck_review で
 -- 自動的に AI-Ready 化され、Cortex Search（TARGET_LAG で自動差分更新）と Semantic View を通じて
 -- Dashboard 2.0 と Cortex Agent へそのまま反映される。
 -- さらに精度評価や低コストモデルへの自動最適化を行いたい場合は、Cortex AI Function Studio
