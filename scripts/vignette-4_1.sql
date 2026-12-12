@@ -313,7 +313,6 @@ ORDER BY at_risk_ltv_usd DESC;
 -- ・Laura Perez（EV）・夕方〜夜   : 同じ夜間帯でも EV＋複数名体制で安定しており低クレーム
 
 -- [3-d] 対照的な2オーナー（Edward Clark vs Laura Perez）のクレームカテゴリ内訳比較
---       → Food Quality ではなく Wait Time / Staff Service / Hygiene & Equipment に集中（味ではなく現場運営が原因）
 SELECT
     franchise_owner,
     vehicle_type,
@@ -326,12 +325,20 @@ WHERE franchise_owner IN ('Edward Clark', 'Laura Perez')
 GROUP BY franchise_owner, vehicle_type, shift_band, category
 ORDER BY franchise_owner, shift_band, complaint_cnt DESC;
 
+-- 観察と次の疑問:
+-- ・Edward Clark（非EV）・夕方〜夜は、Hygiene & Equipment / Wait Time / Food Quality / Staff Service の
+--   4カテゴリにクレームが集中している（同じオーナーの朝〜昼や、Laura Perez の夕方〜夜ではほぼゼロ）。
+-- ・疑問: 同じオーナー・同じメニューなのに、なぜ夜だけ Food Quality のクレームまで跳ねているのか？
+--   タグ集計だけでは「味付けの問題か、現場運営による提供品質の劣化か」までは分からないため、
+--   次の Step 4 でレビュー本文そのものを AI_AGG で集約して中身を確かめる。
+
 
 -- ============================================================
--- 4. 活用 — AI_AGG で改善アクション集約 ＋ CoCo で役員向け HTML レポート生成
+-- 4. 活用 — AI_AGG で現場の具体原因を特定 ＋ CoCo で役員向け HTML レポート生成
 -- ============================================================
--- 特定した「#181 Edward Clark × 夕方〜夜」のクレーム（PIIマスク済み日本語本文）を AI_AGG で一括集約し、
--- 根本原因3つと来週から現場で実行できる具体的な改善アクションを日本語で提案させる。
+-- [3-d] で見えた「#181 Edward Clark × 夕方〜夜」のクレーム（PIIマスク済み日本語本文）を AI_AGG で一括集約し、
+-- 実際に現場で何が起きているのか（例: 保温器故障やワンオペ待ちによる冷め・ぬるさ等）を突き止め、
+-- 根本原因3つと来週から現場で実行できる改善アクションを日本語で提案させる。
 
 SELECT
     COUNT(*) AS target_complaint_count,
@@ -361,7 +368,7 @@ TB_101.ANALYTICS.TOKYO_VOICE_X_SALES を分析し、Tasty Bytes 日本事業部�
    対象レビュー数、全体クレーム率、Edward Clark 夜シフトのクレーム率、リスクLTV合計、クレーム後離反顧客数
 2. 「非構造化だけでは見えなかった真因」の比較チャート（構造化 JOIN で初めて見えた本質を伝える）:
    - ブランド×シフト帯別クレーム率 vs フランチャイズオーナー×シフト帯別リスクLTV（担当ブランド名も明示）の対比
-   - Edward Clark 夜シフトのクレームカテゴリ内訳（category 列。Food Quality ではなく Wait Time / Staff Service / Hygiene & Equipment の運営課題が主因であることの証明）
+   - Edward Clark と Laura Perez のシフト帯別・クレームカテゴリ内訳（category 列。夜シフトだけで複数カテゴリが突出している構造の可視化）
 3. クレーム後に離反した高LTV顧客（VIP）の優先フォローリスト上位5件（即座のリカバリー対象を示す。必ず日本語統一・PIIマスク済みの redacted_review_ja 列を使用）
 4. AI_AGG で集約した Edward Clark 夜シフト向けの具体的な改善アクション3点（来週から現場で動く打ち手の合意用）
 
