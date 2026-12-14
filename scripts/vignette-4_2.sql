@@ -40,6 +40,205 @@ Copyright(c): 2026 Snowflake Inc. All rights reserved.
   - TB_101.ANALYTICS.TOKYO_VOICE_X_SALES が存在すること
 ***************************************************************************************************/
 
+/*==================================================================================================
+  【GUI ハンズオン用 コピペ文章・設定値まとめ（推奨フロー）】
+  ※ 本ファイル後半の SQL（Step 1〜3）は、コード管理（CI/CD）や遅れた方向けのレスキュー用として残しています。
+  ※ GUI で進める場合は、以下の①〜⑤を順に操作し、最後に本ファイル末尾の Step 6（SQL 継続運用デモ）へ戻ってください。
+  ※ 操作前に Snowsight 左下のロールを TB_DATA_ENGINEER へ切り替えてください。
+
+----------------------------------------------------------------------------------------------------
+  ① Semantic View 作成 ＋ Analyst Playground（Workspaces » + Add new » Semantic view）
+----------------------------------------------------------------------------------------------------
+  [操作手順]
+    1. 左ナビ Workspaces → `+ Add new` » `Semantic view`
+    2. ファイル名に `tokyo_voice_sales_sv.sv.yaml`（拡張子 .sv.yaml を消さない）を入力して Enter
+    3. `Create with CoCo` をクリック（初回質問カードが出たら `Cancel` で閉じる）
+    4. 右側の CoCo チャットへ以下の仕様プロンプトをそのまま送信（途中で Allow / Keep all 承認をクリック）
+
+  [CoCo 送信プロンプト：Semantic View 生成]
+ロール TB_DATA_ENGINEER、ウェアハウス TB_DE_WH を使用して、以下の仕様どおりに Semantic View（ファイル: tokyo_voice_sales_sv.sv.yaml）を作成・検証してください。
+デプロイ先データベース・スキーマは TB_101.SEMANTIC_LAYER、Semantic View 名は TOKYO_VOICE_SALES_SV とします（デプロイ実行は後で私が画面から行います）。
+
+■ ビュー全体の Comment (description)
+4-2 Step2: 東京 顧客の声 × 売上・運営パフォーマンスの公式指標（Metrics）・シノニム（Synonyms）定義
+
+■ ベーステーブル / Logical Table
+- ベーステーブル: TB_101.ANALYTICS.TOKYO_VOICE_X_SALES（PRIMARY KEY: review_id）
+- Logical Table 名: rv
+- Synonyms: レビュー, 口コミ, 顧客の声, reviews
+- Comment: 東京 2022H2 の顧客レビュー（日本語統一・PIIマスク・AIタグ付与済み）と注文・トラック・オーナー・顧客LTVの統合テーブル
+
+■ FACTS（以下の5件のみ）
+1. order_total = order_total_usd / Comment: 注文金額(USD)
+2. customer_ltv = lifetime_ltv_usd / Comment: 顧客の累計購入額(USD)
+3. complaint_flag = IFF(is_complaint, 1, 0) / Comment: クレーム判定フラグ(1/0)
+4. at_risk_ltv = IFF(is_complaint, ZEROIFNULL(lifetime_ltv_usd), 0) / Comment: クレーム顧客の累計LTV(USD)
+5. churned_complaint_flag = IFF(is_complaint AND is_churned_after_review, 1, 0) / Comment: クレーム後離反フラグ(1/0)
+
+■ DIMENSIONS（以下の9件のみ。REVIEW_RAW / REVIEW_JA / REDACTED_REVIEW_JA などレビュー本文列やその他の不要な列は含めないこと）
+1. franchise_owner = franchise_owner / Synonyms: オーナー, フランチャイズオーナー, 店長, owner / Comment: フランチャイズオーナー名（直営は Corporate (HQ)）
+2. franchise_id = franchise_id / Synonyms: FC番号, フランチャイズID
+3. truck_brand_name = truck_brand_name / Synonyms: ブランド, トラックブランド, brand
+4. vehicle_type = vehicle_type / Synonyms: 車両タイプ, 車両, EV / Comment: EV または 非EV
+5. shift_band = shift_band / Synonyms: シフト, シフト帯, 時間帯 / Comment: 朝〜昼 または 夕方〜夜
+6. category = category / Synonyms: クレームカテゴリ, 話題カテゴリ, 課題カテゴリ, 課題 / Comment: AI_CLASSIFY が付与した話題5カテゴリ（Food Quality / Wait Time / Staff Service / Hygiene & Equipment / Pricing）
+7. is_vip = is_vip / Synonyms: VIP, 優良顧客 / Comment: 東京累計LTV上位10%のVIP顧客フラグ
+8. review_date = review_date / Synonyms: 日付, レビュー日
+9. review_month = DATE_TRUNC('month', review_date) / Synonyms: 月, レビュー月
+
+■ METRICS（以下の6件）
+1. review_count = COUNT(rv.review_id) / Synonyms: レビュー件数, 件数
+2. complaint_count = SUM(rv.complaint_flag) / Synonyms: クレーム件数, 不満件数
+3. complaint_rate_pct = ROUND(SUM(rv.complaint_flag) * 100.0 / COUNT(rv.review_id), 1) / Synonyms: クレーム率, 不満率 / Comment: クレーム件数 ÷ レビュー件数 (%)
+4. at_risk_ltv_usd = ROUND(SUM(rv.at_risk_ltv), 0) / Synonyms: リスクLTV, 失うかもしれない売上, at risk ltv / Comment: クレームを書いた顧客の累計LTV合計(USD)
+5. churned_after_complaint = SUM(rv.churned_complaint_flag) / Synonyms: 離反顧客数, クレーム後離反数 / Comment: クレーム後に再来店していない顧客数
+6. total_sales_usd = ROUND(SUM(rv.order_total), 0) / Synonyms: 売上, 注文売上合計
+
+■ Custom instructions（SQL generation instructions / AI_SQL_GENERATION）
+- ランキングや比較では、特に指定がない限りリスクLTV（at_risk_ltv_usd）またはクレーム率（complaint_rate_pct）の降順で並べること。
+- シフト帯の値は '朝〜昼' または '夕方〜夜'、車両タイプの値は 'EV' または '非EV' を使用すること。
+- 個別の口コミ本文（具体的な発言内容）は本 Semantic View に含まれないため、Cortex Search の利用を案内すること。
+
+バリデーションエラーが 0 件になるように確認してください。
+
+  [初回 Deploy ＆ Visual GUI 手動編集体験]
+    5. Semantic Studio 右上のロール／ウェアハウスを `TB_DATA_ENGINEER` / `TB_DE_WH` に設定し、
+       `Deploy` → Target name: `prod`、Location: `TB_101.SEMANTIC_LAYER` で初回デプロイ
+    6. Visual タブで `Logical tables » RV » Metrics » AT_RISK_LTV_USD` の編集アイコンをクリック
+    7. `Synonyms (optional)` の末尾に以下を追記して保存（✓）→ `Deploy changes` → diff プレビューを確認して再 `Deploy`:
+
+, 潜在損失額
+
+  [Analyst Playground 動作確認（Semantic Studio 右ペイン `Playground` タブ）]
+    8. 右ペインの `Playground` タブを開き、4-1 Step 3-c の手動山場 SQL が自動生成・完全再現されるか以下を質問:
+
+オーナー別・車両タイプ別・シフト帯別に、レビュー件数、クレーム率、クレーム後離反顧客数、潜在損失額（リスクLTV）を上位順で教えて
+
+    ★ 確認: `SEMANTIC_VIEW(...)` SQL が自動生成され、`Edward Clark / 非EV / 夕方〜夜 / 60 / 80.0 / 24 / 136704` が一致すること。
+
+----------------------------------------------------------------------------------------------------
+  ② Cortex Search 作成 ＋ Search Playground（左ナビ `AI` ホバー » `Search` » `Create`）
+----------------------------------------------------------------------------------------------------
+  [ウィザード設定値（実用ミニマル 5 列構成）]
+    - Step 1 (New service)          : Role=`TB_DATA_ENGINEER` / Warehouse=`TB_DE_WH` / Schema=`TB_101.ANALYTICS` / Name=`TOKYO_REVIEW_SEARCH`
+    - Step 2 (Select data)          : `TB_101 » ANALYTICS » Tables » TOKYO_VOICE_X_SALES`
+    - Step 3 (Select search column) : `REDACTED_REVIEW_JA`（1列）
+    - Step 4 (Select attributes)    : `FRANCHISE_OWNER`, `SHIFT_BAND`（2列のみ）
+    - Step 5 (Select columns)       : `REVIEW_ID`, `TRUCK_BRAND_NAME` を追加（計5列のみ）
+    - Step 6 (Configure indexing)   : Target lag=`1 hours` / Embedding model=`snowflake-arctic-embed-l-v2.0`（※既定の英語モデル m-v1.5 から必ず変更）→ `Create`
+
+  [Search Playground 動作確認（作成後の詳細画面右上 `▶ Playground`）]
+    - 検索①（夜間ワンオペクレームの検索）:
+夜の時間帯にワンオペで20分以上待たされ、料理がぬるくなっていた
+
+    - 検索②（PII 保護の検証 — [NAME] / [PHONE_NUMBER] / [EMAIL] のまま返ることを確認）:
+返金してほしいので連絡ください
+
+----------------------------------------------------------------------------------------------------
+  ③ Cortex Agent 作成 ＋ Preview ＆ CoWork 公開（左ナビ `AI` クリック » `Agent Studio` » `Create agent`）
+----------------------------------------------------------------------------------------------------
+  [Create agent ダイアログ]
+    - Database and schema : `TB_101.SEMANTIC_LAYER`
+    - Agent object name   : `TOKYO_VOICE_BI_AGENT`
+    - Display name（※自動コピーされた文字列を消してから上書き入力）:
+東京 フードトラック運営 壁打ちパートナー
+
+  [Configuration » General]
+    - Description:
+公式数値(Semantic View)と一次証言(Cortex Search)を根拠に店長と壁打ちする東京フードトラック運営パートナー
+
+    - Example questions（+ Add question で登録）:
+      1)
+Edward Clark の夜シフトと Laura Perez（EV）の夜シフトは何が決定的に違うのか、数値と実際の口コミ3件を引用して整理してください。
+      2)
+来週から Edward Clark の夜シフトを2名体制に増員する予定です。口コミを見る限り、増員だけでは解決しなさそうなリスクや、先に手をつけるべきブランド・現場作業はありますか？
+      3)
+効果測定ダッシュボードで今後どこまで改善すれば成功と見るべきか目安を一緒に考えたいです。あわせて、クレーム後に離反した VIP 顧客へ打てる現実的なリカバリー策を3案、メリットと注意点つきで壁打ちさせてください。
+
+  [Configuration » Instructions]
+    - Model: `Auto`
+    - Orchestration instructions:
+件数・クレーム率・リスクLTV・離反顧客数などの数値集計は必ず VOICE_SALES_ANALYST を使用して Semantic View の公式定義どおりに算出し、現場で起きている具体的な事象・不満や称賛の理由は必ず REVIEW_SEARCH で実際の口コミ本文を検索して裏取りしてください。比較・原因分析・施策の壁打ちを求められた場合は、推測で答えずに必ず両方のツールを組み合わせて回答してください。
+
+    - Response instructions:
+Tasty Bytes 東京エリアの店長・運営責任者の壁打ちパートナーとして、日本語で簡潔かつ実践的に回答してください。一般論で原因を推測・捏造せず、必ず確認できた実数値（指標名付き）と実際の口コミ本文（review_id を明記した引用）だけを根拠にしてください。データから確認できない点は『データからは確認できません』と正直に伝えてください。施策の相談を受けたときは、①データから見える事実（数値＋顧客の声）、②見落としやすいリスクやトレードオフ、③次に現場で検討・判断すべき問いや選択肢、の順で壁打ちしやすい形に整理してください。
+
+  [Configuration » Tools]
+    - Query structured data » `+ Add semantic view`:
+        Database / Schema : `TB_101` » `SEMANTIC_LAYER`
+        Semantic view     : `TOKYO_VOICE_SALES_SV`
+        Name              : `VOICE_SALES_ANALYST`
+        Warehouse         : `Custom` → `TB_CORTEX_WH`
+        Description       :
+オーナー・ブランド・車両タイプ(EV/非EV)・シフト帯・月別のレビュー件数、クレーム率、リスクLTV、クレーム後離反顧客数、売上を公式定義どおりに集計するツール（数値の裏取り用）
+
+    - Search documents and unstructured data » `+ Add search service`:
+        Search service    : `TB_101.ANALYTICS.TOKYO_REVIEW_SEARCH`
+        Name              : `REVIEW_SEARCH`
+        ID column         : `REVIEW_ID`（※SQL版サービスの場合は `REVIEW_KEY`）
+        Title column      : `TRUCK_BRAND_NAME`
+        Description       :
+日本語統一・PIIマスク済みの顧客レビュー本文を検索するツール（一次証言の裏取り用）。franchise_owner, shift_band でフィルタ絞り込みが可能
+
+  [保存・Preview 確認・CoWork 公開]
+    1. 右上 `Save` をクリックして `Saved` を確認
+    2. `Preview` タブで登録した Example question 1 を実行し、数値＋口コミ引用の両ツール呼び出しを確認
+    3. 右上 `Publish` → 確定
+    4. ヘッダーの `+ Add to Snowflake CoWork` → `Add agent`（SQL なしで CoWork へ登録完了）
+
+----------------------------------------------------------------------------------------------------
+  ④ Dashboard 2.0 作成 ＆ Artifact 公開（Workspaces » + Add new » Dashboard）
+----------------------------------------------------------------------------------------------------
+  [操作手順]
+    1. 左ナビ Workspaces → `+ Add new` » `Dashboard`
+    2. ファイル名に `tokyo_foodtruck_dashboard.dash`（拡張子 .dash を消さない）を入力して Enter
+       → 右側に CoCo（`/dashboard`）が自動起動するので、初期化完了後に以下プロンプトを送信
+
+  [CoCo 送信プロンプト：効果測定ダッシュボード生成（Chart Actions 含む）]
+tb_data_engineer ロールと tb_de_wh ウェアハウスを使ってください。
+ワークスペース直下に `tokyo_foodtruck_dashboard.dash` という Dashboard 2.0 ファイルを作成してください。
+データソースは TB_101.SEMANTIC_LAYER.TOKYO_VOICE_SALES_SV（クレーム明細テーブルのみ TB_101.ANALYTICS.TOKYO_VOICE_X_SALES）を使い、店長・運営チーム向けの「東京 フードトラック 効果測定ダッシュボード」を作成してください。
+
+構成:
+- スコアカード4枚: クレーム率 / リスクLTV / 離反顧客数 / レビュー件数
+- 横棒グラフ: オーナー × シフト帯別 リスクLTV 上位ランキング（車両タイプで色分け）。この横棒グラフをクリックしたら、他のタイル・月別推移・クレーム明細が連動して絞り込まれるように Chart Actions（クリック連動フィルタ）も設定してください。
+- 積み上げ棒グラフ: 月別（review_month）× カテゴリ別（category）のクレーム件数推移
+- グループ棒グラフ: ブランド × シフト帯別 クレーム率
+- 明細テーブル: クレーム明細（LTV順・franchise_owner, shift_band, category, lifetime_ltv_usd, 日本語統一＆PIIマスク済みの redacted_review_ja 列を表示）
+- 共通フィルタ: FRANCHISE_OWNER、SHIFT_BAND
+
+すべて実際にクエリがエラーなく通ることを確認してください。
+事前確認や計画の承認待ちは不要です。このまま一気に `tokyo_foodtruck_dashboard.dash` の作成・検証まで完了してください。
+
+  [仕上げ]
+    3. ダッシュボード右上のロール／ウェアハウスを `TB_DATA_ENGINEER` / `TB_DE_WH` に設定して `▶ Run`
+    4. 右上 `Publish artifact` → `Publish` で CoWork Artifacts へ公開（必要に応じロールへ Share）
+
+----------------------------------------------------------------------------------------------------
+  ⑤ Snowflake CoWork で店長体験（左ナビ `AI` ホバー » `Snowflake CoWork`）
+----------------------------------------------------------------------------------------------------
+  [操作手順]
+    1. CoWork 左メニュー `Artifacts` → 「東京 フードトラック 効果測定ダッシュボード」を開く
+    2. リスクLTV 横棒グラフをクリックして Chart Actions 連動（他タイル・PIIマスク済みクレーム明細の絞り込み）を確認
+    3. 画面遷移せず、そのままダッシュボード画面下部の `Ask a follow-up about this dashboard` で
+       エージェントを `東京 フードトラック運営 壁打ちパートナー` に切り替え、以下を質問:
+
+  [Turn 1（メイン体験：数値 × 生の声の同時裏取り）]
+このダッシュボードで見えた Edward Clark の夜シフトと、Laura Perez（EV）の夜シフトは何が決定的に違うのか、数値と実際の口コミ3件を引用して整理してください。
+
+  [Turn 2（任意・深掘り壁打ち）]
+来週から Edward Clark の夜シフトを2名体制に増員する予定です。口コミを見る限り、増員だけでは解決しなさそうなリスクや、先に手をつけるべきブランド・現場作業はありますか？
+
+  [Turn 3（任意・リカバリー策壁打ち）]
+効果測定ダッシュボードで今後どこまで改善すれば成功と見るべきか目安を一緒に考えたいです。あわせて、クレーム後に離反した VIP 顧客へ打てる現実的なリカバリー策を3案、メリットと注意点つきで壁打ちさせてください。
+
+----------------------------------------------------------------------------------------------------
+  ⑥ 締め：継続運用デモ（本ファイル末尾 Step 6 の SQL を実行）
+----------------------------------------------------------------------------------------------------
+  Workspaces の SQL ファイルへ戻り、本ファイル最下部の Step 6（CREATE AI FUNCTION enrich_truck_review ＋
+  11月新着レビュー3件の1行タグ付け）を実行して完了！
+==================================================================================================*/
+
 -- ============================================================
 -- 0. セッションの初期設定
 -- ============================================================
