@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="snowflake-source" content="zero-to-snowflake-ja-vignette-4-1-sample" />
+  <title>東京フードトラック運営 緊急改善ブリーフ</title>
+  <script type="application/json" id="snowflake-report-metadata">
+  {
+    "generated": "sample-for-handson",
+    "intent": "Tasty Bytes 日本事業部向け。4-1 の AI-Ready 統合結果から役員ブリーフィングを示す見本 HTML。ライブ数値は CoCo で再生成すること。",
+    "dataSources": [
+      { "type": "view", "name": "TB_101.ANALYTICS.TOKYO_VOICE_KPIS" },
+      { "type": "view", "name": "TB_101.ANALYTICS.TOKYO_VOICE_OWNER_SHIFT_SUMMARY" },
+      { "type": "view", "name": "TB_101.ANALYTICS.TOKYO_VOICE_CATEGORY_SUMMARY" },
+      { "type": "table", "name": "TB_101.ANALYTICS.TOKYO_VOICE_X_SALES" }
+    ],
+    "sections": [
+      { "id": "summary", "title": "エグゼクティブサマリー" },
+      { "id": "kpis", "title": "KPI カード" },
+      { "id": "risk-by-owner", "title": "オーナー×シフト帯 リスクLTV" },
+      { "id": "category-mix", "title": "クレームカテゴリ内訳" },
+      { "id": "vip-followups", "title": "VIP 優先フォローリスト" },
+      { "id": "actions", "title": "来週からの改善アクション" }
+    ],
+    "note": "埋め込み数値はハンズオン想定の見本です。本番共有前に CoCo でライブ再生成してください。"
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #f5f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --heading: #0f172a;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #29B5E8;
+      --danger: #c2410c;
+      --ok: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Hiragino Sans", "Noto Sans JP", "Segoe UI", system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    .page { max-width: 1040px; margin: 0 auto; padding: 28px 20px 48px; }
+    h1, h2 { color: var(--heading); margin: 0; }
+    .eyebrow {
+      margin: 0 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    header h1 { font-size: clamp(24px, 4vw, 32px); line-height: 1.25; }
+    .meta { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+    .exec {
+      margin: 16px 0 0;
+      padding: 14px 16px;
+      background: #eef9fd;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      max-width: 80ch;
+    }
+    .sample-banner {
+      margin: 16px 0 24px;
+      padding: 10px 14px;
+      border: 1px dashed var(--accent);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .kpi-label { margin: 0; font-size: 12px; color: var(--muted); }
+    .kpi-value {
+      margin: 6px 0 0;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--heading);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-value.warn { color: var(--danger); }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      min-width: 0;
+    }
+    .card h2 { font-size: 16px; margin-bottom: 4px; }
+    .card-sub { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+    .chart-box { position: relative; width: 100%; height: 280px; }
+    .chart-box > canvas { width: 100% !important; height: 100% !important; }
+    details.sql { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; }
+    details.sql summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      width: fit-content;
+    }
+    details.sql pre {
+      margin: 8px 0 0;
+      padding: 10px 12px;
+      overflow-x: auto;
+      background: #f3f4f6;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { font-size: 12px; color: var(--muted); text-transform: none; }
+    .actions { margin: 0; padding-left: 1.2em; }
+    .actions li { margin: 0 0 8px; }
+    footer { margin-top: 24px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header id="summary">
+    <p class="eyebrow">Zero to Snowflake JA · Vignette 4-1</p>
+    <h1>東京フードトラック運営 緊急改善ブリーフ</h1>
+    <p class="meta">対象: 東京エリア / 2022年7〜10月レビュー（AI-Ready 統合テーブル）</p>
+    <p class="exec">
+      ブランド横断で目立った夜シフトの不満は、料理ジャンルの問題ではなく、
+      同一フランチャイズオーナー <strong>Edward Clark（#181・非EV）</strong> の夕方〜夜運営に集中していました。
+      クレーム率約 80%、リスク LTV 約 $136,704、クレーム後離反も突出。対する Laura Perez（EV）の夜シフトは安定しています。
+    </p>
+  </header>
+
+  <p class="sample-banner">
+    これはハンズオン用の<strong>完成見本</strong>です。数値はスクリプト内の想定結果に基づくスナップショットです。
+    ライブデータで配布する場合は、vignette-4_1.sql の Must① プロンプトで CoCo から再生成してください。
+  </p>
+
+  <section class="kpi-row" id="kpis" aria-label="主要 KPI">
+    <div class="kpi">
+      <p class="kpi-label">対象レビュー数</p>
+      <p class="kpi-value">300</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">全体クレーム率</p>
+      <p class="kpi-value" style="font-size:18px;color:var(--muted);">CoCoで更新</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Edward 夜シフト クレーム率</p>
+      <p class="kpi-value warn">80.0%</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">リスク LTV 合計</p>
+      <p class="kpi-value warn">$136,704</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">クレーム後離反</p>
+      <p class="kpi-value warn">24</p>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card" id="risk-by-owner">
+      <h2>オーナー × シフト帯別 リスク LTV</h2>
+      <p class="card-sub">tokyo_voice_owner_shift_summary（見本値）</p>
+      <div class="chart-box">
+        <canvas id="riskChart" role="img" aria-label="オーナーとシフト帯別のリスクLTV棒グラフ"></canvas>
+      </div>
+      <details class="sql">
+        <summary>View SQL</summary>
+<pre><code>SELECT franchise_owner, vehicle_type, shift_band,
+       review_cnt, complaint_rate_pct, at_risk_ltv_usd
+FROM TB_101.ANALYTICS.TOKYO_VOICE_OWNER_SHIFT_SUMMARY
+ORDER BY at_risk_ltv_usd DESC;</code></pre>
+      </details>
+    </section>
+
+    <section class="card" id="category-mix">
+      <h2>クレームカテゴリ内訳（夜シフト）</h2>
+      <p class="card-sub">Edward Clark vs Laura Perez（見本）</p>
+      <div class="chart-box">
+        <canvas id="categoryChart" role="img" aria-label="夜シフトのクレームカテゴリ比較"></canvas>
+      </div>
+      <details class="sql">
+        <summary>View SQL</summary>
+<pre><code>SELECT franchise_owner, shift_band, category, complaint_cnt
+FROM TB_101.ANALYTICS.TOKYO_VOICE_CATEGORY_SUMMARY
+WHERE franchise_owner IN ('Edward Clark', 'Laura Perez')
+  AND shift_band = '夕方〜夜'
+ORDER BY franchise_owner, complaint_cnt DESC;</code></pre>
+      </details>
+    </section>
+  </div>
+
+  <section class="card" id="vip-followups" style="margin-bottom: 20px;">
+    <h2>VIP 優先フォローリスト（上位イメージ）</h2>
+    <p class="card-sub">必ず <code>redacted_review</code>（PII マスク済み）を使用</p>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>review_id</th>
+            <th>オーナー</th>
+            <th>シフト</th>
+            <th>LTV</th>
+            <th>redacted_review（抜粋）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>2000xx</td>
+            <td>Edward Clark</td>
+            <td>夕方〜夜</td>
+            <td>高</td>
+            <td>夜に一人運営で長く待たされ…連絡先は [PHONE_NUMBER]</td>
+          </tr>
+          <tr>
+            <td>2000yy</td>
+            <td>Edward Clark</td>
+            <td>夕方〜夜</td>
+            <td>高</td>
+            <td>料理は美味しいが提供がぬるい。返金希望 → [EMAIL]</td>
+          </tr>
+          <tr>
+            <td>2000zz</td>
+            <td>Edward Clark</td>
+            <td>夕方〜夜</td>
+            <td>高</td>
+            <td>スタッフ不足で待ち時間が長い。[NAME] さんに伝えたい</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <details class="sql">
+      <summary>View SQL</summary>
+<pre><code>SELECT review_id, franchise_owner, shift_band, lifetime_ltv_usd, redacted_review
+FROM TB_101.ANALYTICS.TOKYO_VOICE_X_SALES
+WHERE is_complaint AND is_vip AND is_churned_after_review
+ORDER BY lifetime_ltv_usd DESC NULLS LAST
+LIMIT 5;</code></pre>
+    </details>
+  </section>
+
+  <section class="card" id="actions">
+    <h2>来週からの改善アクション（AI_AGG 想定）</h2>
+    <p class="card-sub">Edward Clark · 夕方〜夜 · 非EV</p>
+    <ol class="actions">
+      <li><strong>夜シフトの人員配置:</strong> ワンオペ解消のため、ピーク帯は最低2名体制に変更する。</li>
+      <li><strong>提供温度の標準作業:</strong> 待ち行列が発生した時点で再加熱チェックリストを運用する。</li>
+      <li><strong>VIP 離反フォロー:</strong> クレーム後未再来の高 LTV 顧客に、マスク済みログを元に優先アウトリーチする。</li>
+    </ol>
+  </section>
+
+  <footer>
+    Source views: TOKYO_VOICE_KPIS / TOKYO_VOICE_OWNER_SHIFT_SUMMARY / TOKYO_VOICE_CATEGORY_SUMMARY /
+    TOKYO_VOICE_X_SALES。次は vignette-4_2.sql で Cortex Search・Semantic View・Dashboard 2.0・Agent へ展開。
+  </footer>
+</div>
+
+<script src="/libs/chart.js@4.4.4/chart.umd.js"></script>
+<script>
+(function () {
+  'use strict';
+  if (typeof Chart === 'undefined') return;
+
+  var riskRows = [
+    { label: 'Edward · 夜 · 非EV', value: 136704 },
+    { label: 'Laura · 夜 · EV', value: 9133 },
+    { label: 'Edward · 昼 · 非EV', value: 4200 },
+    { label: 'その他', value: 2800 }
+  ];
+  var catEdward = [
+    { category: 'Wait Time', count: 22 },
+    { category: 'Staff Service', count: 14 },
+    { category: 'Food Quality', count: 8 },
+    { category: 'Hygiene & Equipment', count: 4 }
+  ];
+  var catLaura = [
+    { category: 'Wait Time', count: 2 },
+    { category: 'Staff Service', count: 1 },
+    { category: 'Food Quality', count: 1 },
+    { category: 'Hygiene & Equipment', count: 0 }
+  ];
+
+  new Chart(document.getElementById('riskChart'), {
+    type: 'bar',
+    data: {
+      labels: riskRows.map(function (r) { return r.label; }),
+      datasets: [{
+        label: 'リスク LTV (USD)',
+        data: riskRows.map(function (r) { return r.value; }),
+        backgroundColor: '#29B5E8',
+        borderRadius: 6,
+        maxBarThickness: 48
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: {
+            callback: function (v) {
+              return '$' + Number(v).toLocaleString('en-US');
+            }
+          }
+        }
+      }
+    }
+  });
+
+  var labels = catEdward.map(function (c) { return c.category; });
+  new Chart(document.getElementById('categoryChart'), {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Edward Clark（非EV）',
+          data: catEdward.map(function (c) { return c.count; }),
+          backgroundColor: '#c2410c',
+          borderRadius: 4,
+          maxBarThickness: 36
+        },
+        {
+          label: 'Laura Perez（EV）',
+          data: catLaura.map(function (c) { return c.count; }),
+          backgroundColor: '#0f766e',
+          borderRadius: 4,
+          maxBarThickness: 36
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

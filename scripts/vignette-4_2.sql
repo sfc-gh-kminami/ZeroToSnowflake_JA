@@ -20,6 +20,11 @@ Copyright(c): 2026 Snowflake Inc. All rights reserved.
 前提条件:
   - setup.sql および scripts/vignette-4_1.sql 実行済み
   - TB_101.ANALYTICS.TOKYO_VOICE_X_SALES（CHANGE_TRACKING = TRUE）が存在すること
+  - （推奨）4-1 で作成した TOKYO_VOICE_KPIS / OWNER_SHIFT_SUMMARY / CATEGORY_SUMMARY ビュー
+
+補足:
+  - 第4章の指標定義の正（Source of Truth）は本スクリプトの Semantic View（tokyo_voice_sales_sv）。
+  - scripts/TASTY_BYTES_BUSINESS_ANALYTICS.yaml は旧 YAML アップロード経路向けの任意/レガシー資産。
 ***************************************************************************************************/
 
 -- ============================================================
@@ -246,7 +251,9 @@ LIMIT 8;
 /*--------------------------------------------------------------------------------------------------
  【4-1 HTML レポート と 4-2 Dashboard 2.0 の違い】
   • 4-1 HTML レポート : 1回限りの静的スナップショット配布物（閲覧者に元テーブル権限が不要）
+    見本: `scripts/vignette-4_1_tokyo_briefing.html`（集計は 4-1 のサマリー VIEW を想定）
   • 4-2 Dashboard 2.0 : 開くたびにライブ SQL を実行し、閲覧者のロール権限（Caller's Rights＝3章ガバナンス）がそのまま効く定常 BI
+    ※計画上は任意キャップストーンでも可だが、本ハンズオンでは Must② として必須体験にする
 
  【体験方法 A：リポジトリ同梱の完成見本を開く】
   Git 連携済み Workspaces 内の `scripts/tokyo_voice_x_sales.dash` をクリックすると、
@@ -403,3 +410,9 @@ ORDER BY review_id;
 -- Cortex Search（TARGET_LAG で自動差分更新）と Semantic View を通じて Dashboard 2.0 と Cortex Agent にそのまま反映される。
 -- さらに精度評価や低コストモデルへの自動最適化を行いたい場合は、GA 済みの Cortex AI Function Studio
 -- （AI_FUNCTION_EVALUATION / AI_FUNCTION_OPTIMIZATION）で関数インターフェースを変えずに改善を回せる。
+
+-- ============================================================
+-- クリーンアップ
+-- ============================================================
+-- 第4章（4-1 / 4-2）で作成した Snowflake オブジェクトをまとめて削除する場合は
+-- scripts/vignette-4_cleanup.sql を実行してください（setup / Vignette 1〜3 の共有オブジェクトは残します）。
