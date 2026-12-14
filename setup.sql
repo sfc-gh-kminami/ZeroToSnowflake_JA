@@ -61,7 +61,7 @@ COMMENT = 'ビジネス向けセマンティックレイヤー用スキーマ。
 
 -- ウェアハウスを作成する
 CREATE OR REPLACE WAREHOUSE tb_de_wh
-    WAREHOUSE_SIZE = 'large' -- 初回データロード用にLarge。このスクリプトの最後でXSmallにスケールダウンします
+    WAREHOUSE_SIZE = 'large'
     WAREHOUSE_TYPE = 'standard'
     AUTO_SUSPEND = 60
     AUTO_RESUME = TRUE
